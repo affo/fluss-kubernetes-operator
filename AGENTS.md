@@ -1,0 +1,78 @@
+<!-- SPDX-License-Identifier: Apache-2.0
+     https://www.apache.org/licenses/LICENSE-2.0 -->
+
+# Apache Fluss Kubernetes Operator - AI Agent Coding Guide
+
+This guide helps AI coding agents and people contribute to the Apache Fluss Kubernetes Operator.
+
+**Shared conventions:** This repository follows the [Apache Fluss AI Agent Coding Guide](https://github.com/apache/fluss/blob/main/AGENTS.md). Read it first. It covers code style, testing (AssertJ, no new Mockito, no `@Timeout`), naming, Javadoc, the Git and pull request workflow, AI agent boundaries, and code review.
+
+This file lists only what is specific to this repository. If it conflicts with the Fluss guide, this file wins.
+
+## 1. Project
+
+The operator deploys and manages Apache Fluss clusters on Kubernetes through the `FlussCluster` custom resource. The design is [FIP-41](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775), and work is tracked in [apache/fluss#3787](https://github.com/apache/fluss/issues/3787).
+
+The operator is built on the [Java Operator SDK](https://javaoperatorsdk.io/) (JOSDK) 5.x and the [fabric8 Kubernetes client](https://github.com/fabric8io/kubernetes-client). It is versioned independently of Apache Fluss.
+
+## 2. Modules
+
+| Module | Package | Contents |
+|--------|---------|----------|
+| `fluss-kubernetes-operator-api` | `org.apache.fluss.kubernetes.operator.api` | The `FlussCluster` types and the CRD generated from them. |
+| `fluss-kubernetes-operator` | `org.apache.fluss.kubernetes.operator` | The controller. Depends on the API module. |
+
+The API module must not depend on the controller module or on JOSDK.
+
+## 3. Differences from apache/fluss
+
+### Java 17
+
+The code targets Java 17 (`maven.compiler.release`), because JOSDK 5.x requires it. The Fluss guide's Java 8 rules don't apply: you can use `var`, `List.of()`, records, switch expressions, text blocks, sealed types, and pattern matching for `instanceof`.
+
+### Dependencies
+
+The operator doesn't depend on `fluss-common` or the `fluss-shaded-*` artifacts. So:
+
+- Use `com.fasterxml.jackson` directly. fabric8 and the CRD types depend on it.
+- Use the JDK instead of Fluss utilities. For example, use `java.util.Objects.requireNonNull` instead of Fluss's `Preconditions`.
+- Don't use Guava. Checkstyle bans `com.google.common`.
+
+Pin new dependency versions in the root `pom.xml`, not in module POMs. Keep `fabric8.version` aligned with the version that the pinned JOSDK release is built against.
+
+### Checkstyle
+
+`tools/maven/checkstyle.xml` is a copy of the apache/fluss file. Its header comment lists the rules that differ. When the apache/fluss file changes, apply the same change here.
+
+## 4. Build and format
+
+**Prerequisites:** JDK 17 or later. The Maven wrapper downloads Maven.
+
+```bash
+./mvnw clean verify          # Build, run tests, and run all checks
+./mvnw spotless:apply        # Format Java code (google-java-format, AOSP style)
+./mvnw validate              # Run Spotless, Checkstyle, and Apache RAT only
+./mvnw verify -pl fluss-kubernetes-operator -am                     # Build one module
+./mvnw test -pl fluss-kubernetes-operator -Dtest=SomeTest           # Run one test
+```
+
+Spotless, Checkstyle, and Apache RAT run in the `validate` phase and fail the build on any violation. Every new file needs the Apache license header, except the file types that the RAT configuration in `pom.xml` excludes, such as Markdown.
+
+CI (`.github/workflows/ci.yaml`) runs `./mvnw verify` on JDK 17 for every pull request and every push to `main`. It resolves dependencies only from Maven Central. Pin any new GitHub Action by commit SHA, and use only actions that the [ASF allows](https://infra.apache.org/github-actions-policy.html).
+
+## 5. Git and pull requests
+
+Follow section 12 of the Fluss guide, with these names:
+
+- Upstream: `apache/fluss-kubernetes-operator`. Never push to it.
+- Issues and pull requests: [apache/fluss-kubernetes-operator](https://github.com/apache/fluss-kubernetes-operator/issues). Each pull request links an issue in this repository.
+- Component tags: `[api]`, `[controller]`, `[build]`, `[ci]`, `[docs]`, `[helm]`, `[test]`.
+- Pull request description: use `.github/PULL_REQUEST_TEMPLATE.md`, including the generative AI disclosure.
+
+## 6. References
+
+- `README.md`: project overview and build commands
+- `pom.xml`: dependency versions and plugin configuration
+- `tools/maven/checkstyle.xml`: enforced Java rules
+- `.github/PULL_REQUEST_TEMPLATE.md`: contribution checklist and AI disclosure
+- `.github/workflows/ci.yaml`: CI pipeline

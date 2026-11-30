@@ -26,11 +26,31 @@ resource to describe the desired state of a cluster.
 Read the [design proposal (FIP-41)](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775)
 or follow [implementation progress](https://github.com/apache/fluss/issues/3787).
 
+## Building
+
+You need JDK 17 or later. The Maven wrapper downloads the right Maven version.
+
+```bash
+./mvnw clean verify     # Build, run tests, and run all checks
+./mvnw spotless:apply   # Format Java code
+```
+
+The build runs Spotless (google-java-format, AOSP style), Checkstyle, and
+Apache RAT, and fails on any violation. Run `./mvnw spotless:apply` to fix
+formatting before you open a pull request.
+
+The project has 2 modules:
+
+- `fluss-kubernetes-operator-api`: the `FlussCluster` custom resource types and
+  the generated CRD.
+- `fluss-kubernetes-operator`: the controller.
+
 ## Contributing
 
 Use the [operator issue tracker](https://github.com/apache/fluss-kubernetes-operator/issues)
 to report bugs and propose improvements. For design discussions, contact the
 [Fluss developer mailing list](https://lists.apache.org/list.html?dev@fluss.apache.org).
+Contributors and coding agents should read [AGENTS.md](AGENTS.md).
 
 ## License
 

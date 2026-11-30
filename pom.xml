@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Licensed to the Apache Software Foundation (ASF) under one
+ or more contributor license agreements.  See the NOTICE file
+ distributed with this work for additional information
+ regarding copyright ownership.  The ASF licenses this file
+ to you under the Apache License, Version 2.0 (the
+ "License"); you may not use this file except in compliance
+ with the License.  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.apache</groupId>
+        <artifactId>apache</artifactId>
+        <version>40</version>
+    </parent>
+
+    <groupId>org.apache.fluss</groupId>
+    <artifactId>fluss-kubernetes-operator-parent</artifactId>
+    <!-- The operator is versioned independently of Apache Fluss. -->
+    <version>0.1.0-SNAPSHOT</version>
+
+    <name>Apache Fluss : Kubernetes Operator : Parent</name>
+    <packaging>pom</packaging>
+    <description>
+        Kubernetes operator for deploying and managing Apache Fluss clusters.
+    </description>
+    <url>https://github.com/apache/fluss-kubernetes-operator</url>
+    <inceptionYear>2026</inceptionYear>
+
+    <licenses>
+        <license>
+            <name>The Apache Software License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <scm>
+        <url>https://github.com/apache/fluss-kubernetes-operator</url>
+        <connection>scm:git:https://github.com/apache/fluss-kubernetes-operator.git</connection>
+        <developerConnection>scm:git:https://github.com/apache/fluss-kubernetes-operator.git</developerConnection>
+    </scm>
+
+    <issueManagement>
+        <system>GitHub</system>
+        <url>https://github.com/apache/fluss-kubernetes-operator/issues</url>
+    </issueManagement>
+
+    <mailingLists>
+        <mailingList>
+            <name>Fluss Developer List</name>
+            <post>dev@fluss.apache.org</post>
+            <subscribe>dev-subscribe@fluss.apache.org</subscribe>
+            <unsubscribe>dev-unsubscribe@fluss.apache.org</unsubscribe>
+            <archive>https://lists.apache.org/list.html?dev@fluss.apache.org</archive>
+        </mailingList>
+    </mailingLists>
+
+    <modules>
+        <module>fluss-kubernetes-operator-api</module>
+        <module>fluss-kubernetes-operator</module>
+    </modules>
+
+    <properties>
+        <!-- Java Operator SDK 5.x requires Java 17. The Apache parent derives the compiler
+             release and the enforcer rule from javaVersion. -->
+        <javaVersion>17</javaVersion>
+        <maven.compiler.release>${javaVersion}</maven.compiler.release>
+        <minimalMavenBuildVersion>3.9</minimalMavenBuildVersion>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <!-- Kubernetes. Keep fabric8 aligned with the version the JOSDK release is built against. -->
+        <josdk.version>5.7.0</josdk.version>
+        <fabric8.version>8.0.0</fabric8.version>
+
+        <!-- Logging -->
+        <slf4j.version>2.0.20</slf4j.version>
+        <log4j.version>2.26.1</log4j.version>
+
+        <!-- Testing -->
+        <junit.version>6.1.3</junit.version>
+        <assertj.version>3.27.7</assertj.version>
+
+        <!-- Code style. Keep the formatter and Checkstyle versions in sync with AGENTS.md. -->
+        <spotless.version>3.12.0</spotless.version>
+        <google-java-format.version>1.28.0</google-java-format.version>
+        <checkstyle.version>9.3</checkstyle.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Imported before the JOSDK BOM so this pinned fabric8 version wins. -->
+            <dependency>
+                <groupId>io.fabric8</groupId>
+                <artifactId>kubernetes-client-bom</artifactId>
+                <version>${fabric8.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.javaoperatorsdk</groupId>
+                <artifactId>operator-framework-bom</artifactId>
+                <version>${josdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>org.apache.fluss</groupId>
+                <artifactId>fluss-kubernetes-operator-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-api</artifactId>
+                <version>${slf4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.logging.log4j</groupId>
+                <artifactId>log4j-slf4j2-impl</artifactId>
+                <version>${log4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.logging.log4j</groupId>
+                <artifactId>log4j-core</artifactId>
+                <version>${log4j.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.assertj</groupId>
+                <artifactId>assertj-core</artifactId>
+                <version>${assertj.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <!-- Test dependencies shared by all modules. -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>io.fabric8</groupId>
+                    <artifactId>crd-generator-maven-plugin</artifactId>
+                    <version>${fabric8.version}</version>
+                </plugin>
+
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-checkstyle-plugin</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.puppycrawl.tools</groupId>
+                            <artifactId>checkstyle</artifactId>
+                            <version>${checkstyle.version}</version>
+                        </dependency>
+                    </dependencies>
+                    <executions>
+                        <execution>
+                            <id>validate</id>
+                            <phase>validate</phase>
+                            <goals>
+                                <goal>check</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                    <configuration>
+                        <configLocation>${maven.multiModuleProjectDirectory}/tools/maven/checkstyle.xml</configLocation>
+                        <suppressionsLocation>${maven.multiModuleProjectDirectory}/tools/maven/suppressions.xml</suppressionsLocation>
+                        <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                        <logViolationsToConsole>true</logViolationsToConsole>
+                        <failOnViolation>true</failOnViolation>
+                        <violationSeverity>warning</violationSeverity>
+                    </configuration>
+                </plugin>
+
+                <plugin>
+                    <groupId>com.diffplug.spotless</groupId>
+                    <artifactId>spotless-maven-plugin</artifactId>
+                    <version>${spotless.version}</version>
+                    <configuration>
+                        <java>
+                            <googleJavaFormat>
+                                <version>${google-java-format.version}</version>
+                                <style>AOSP</style>
+                            </googleJavaFormat>
+
+                            <!-- \# refers to the static imports -->
+                            <importOrder>
+                                <order>org.apache.fluss,,javax,java,\#</order>
+                            </importOrder>
+
+                            <removeUnusedImports/>
+                        </java>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <id>spotless-check</id>
+                            <phase>validate</phase>
+                            <goals>
+                                <goal>check</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+            </plugin>
+
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.rat</groupId>
+                <artifactId>apache-rat-plugin</artifactId>
+                <inherited>false</inherited>
+                <executions>
+                    <execution>
+                        <id>rat-check</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <consoleOutput>true</consoleOutput>
+                    <excludeSubProjects>false</excludeSubProjects>
+                    <inputExcludes>
+                        <!-- Dot files and directories, such as .github and .mvn. -->
+                        <inputExclude>**/.*</inputExclude>
+                        <inputExclude>**/.*/**</inputExclude>
+                        <!-- Documentation. -->
+                        <inputExclude>**/*.md</inputExclude>
+                        <!-- IDE files. -->
+                        <inputExclude>**/*.iml</inputExclude>
+                        <!-- Build output. -->
+                        <inputExclude>**/target/**</inputExclude>
+                        <inputExclude>**/dependency-reduced-pom.xml</inputExclude>
+                        <!-- Bundled license files. -->
+                        <inputExclude>**/LICENSE*</inputExclude>
+                        <inputExclude>**/NOTICE*</inputExclude>
+                    </inputExcludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
