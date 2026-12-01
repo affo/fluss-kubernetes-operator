@@ -1,0 +1,26 @@
+.cache
+.classpath
+.idea/*
+!.idea/vcs.xml
+!.idea/icon.png
+.metadata
+.settings
+.project
+target
+*.class
+*.iml
+*.swp
+*.jar
+*.log
+*.ipr
+*.iws
+dependency-reduced-pom.xml
+
+### VS Code ###
+.vscode/
+
+### claude code ###
+.claude/
+
+### Mac OS ###
+.DS_Store
