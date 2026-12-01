@@ -29,8 +29,8 @@
 
     <groupId>org.apache.fluss</groupId>
     <artifactId>fluss-kubernetes-operator-parent</artifactId>
-    <!-- The operator is versioned independently of Apache Fluss. -->
-    <version>0.1.0-SNAPSHOT</version>
+    <!-- Set the version only through the revision property below. -->
+    <version>${revision}</version>
 
     <name>Apache Fluss : Kubernetes Operator : Parent</name>
     <packaging>pom</packaging>
@@ -75,6 +75,10 @@
     </modules>
 
     <properties>
+        <!-- The operator is versioned independently of Apache Fluss. The modules inherit this
+             version through ${revision}. See flatten-maven-plugin below. -->
+        <revision>0.1.0-SNAPSHOT</revision>
+
         <!-- Java Operator SDK 5.x requires Java 17. The Apache parent derives the compiler
              release and the enforcer rule from javaVersion. -->
         <javaVersion>17</javaVersion>
@@ -100,6 +104,10 @@
         <checkstyle.version>9.3</checkstyle.version>
     </properties>
 
+    <!-- Pins versions without adding dependencies. Modules declare a dependency without a
+         <version>, and Maven takes it from here. The pins also apply to transitive dependencies.
+         Imported BOMs pin every artifact of a project at once. If 2 BOMs pin the same artifact,
+         the first import wins. -->
     <dependencyManagement>
         <dependencies>
             <!-- Imported before the JOSDK BOM so this pinned fabric8 version wins. -->
@@ -240,6 +248,40 @@
         </pluginManagement>
 
         <plugins>
+            <!-- The project version is set once, as ${revision}, and every module POM refers to
+                 it ("CI-friendly versions": https://maven.apache.org/guides/mini/guide-maven-ci-friendly.html).
+                 Maven 3 installs and deploys each pom.xml as written, so a published module POM
+                 would still contain ${revision}, and consumers could not resolve its parent.
+                 This plugin writes target/.flattened-pom.xml with the version resolved, and Maven installs
+                 and deploys that file instead. The resolveCiFriendliesOnly mode replaces only
+                 ${revision}, ${sha1}, and ${changelist}, and leaves the rest of the POM unchanged.
+                 Maven 4 resolves these versions natively, so the plugin can go once we move to it. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>flatten-maven-plugin</artifactId>
+                <version>1.10.1</version>
+                <configuration>
+                    <updatePomFile>true</updatePomFile>
+                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>flatten</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>flatten</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>flatten-clean</id>
+                        <phase>clean</phase>
+                        <goals>
+                            <goal>clean</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-checkstyle-plugin</artifactId>

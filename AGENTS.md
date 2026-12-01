@@ -5,15 +5,19 @@
 
 This guide helps AI coding agents and people contribute to the Apache Fluss Kubernetes Operator.
 
-**Shared conventions:** This repository follows the [Apache Fluss AI Agent Coding Guide](https://github.com/apache/fluss/blob/main/AGENTS.md). Read it first. It covers code style, testing (AssertJ, no new Mockito, no `@Timeout`), naming, Javadoc, the Git and pull request workflow, AI agent boundaries, and code review.
+**Shared conventions:** This repository follows the [Apache Fluss AI Agent Coding Guide](https://github.com/apache/fluss/blob/main/AGENTS.md). Read it first.
 
 This file lists only what is specific to this repository. If it conflicts with the Fluss guide, this file wins.
 
 ## 1. Project
 
-The operator deploys and manages Apache Fluss clusters on Kubernetes through the `FlussCluster` custom resource. The design is [FIP-41](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775), and work is tracked in [apache/fluss#3787](https://github.com/apache/fluss/issues/3787).
+The operator deploys and manages Apache Fluss clusters on Kubernetes through the `FlussCluster` custom resource. [FIP-41](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775) covers the design of `fluss.apache.org/v1alpha1`, the first version of that API.
 
 The operator is built on the [Java Operator SDK](https://javaoperatorsdk.io/) (JOSDK) 5.x and the [fabric8 Kubernetes client](https://github.com/fabric8io/kubernetes-client). It is versioned independently of Apache Fluss.
+
+### Deviations from FIP-41
+
+[`DEVIATIONS.md`](DEVIATIONS.md) records every place where the implementation differs from FIP-41. When a change makes the code differ from the FIP, add or update the entry in the same pull request, and say so in the pull request description. Discuss significant deviations on dev@fluss.apache.org first, and link the thread.
 
 ## 2. Modules
 
@@ -58,7 +62,7 @@ Pin new dependency versions in the root `pom.xml`, not in module POMs. Keep `fab
 
 Spotless, Checkstyle, and Apache RAT run in the `validate` phase and fail the build on any violation. Every new file needs the Apache license header, except the file types that the RAT configuration in `pom.xml` excludes, such as Markdown.
 
-CI (`.github/workflows/ci.yaml`) runs `./mvnw verify` on JDK 17 for every pull request and every push to `main`. It resolves dependencies only from Maven Central. Pin any new GitHub Action by commit SHA, and use only actions that the [ASF allows](https://infra.apache.org/github-actions-policy.html).
+CI (`.github/workflows/ci.yaml`) runs `./mvnw verify` on JDK 17 for every pull request and every push to `main`. It resolves dependencies only from Maven Central. Use only GitHub Actions that the [ASF allows](https://infra.apache.org/github-actions-policy.html). Actions outside the `actions/*`, `github/*`, and `apache/*` namespaces must be pinned by commit SHA.
 
 ## 5. Git and pull requests
 
@@ -72,6 +76,7 @@ Follow section 12 of the Fluss guide, with these names:
 ## 6. References
 
 - `README.md`: project overview and build commands
+- `DEVIATIONS.md`: differences between the implementation and FIP-41
 - `pom.xml`: dependency versions and plugin configuration
 - `tools/maven/checkstyle.xml`: enforced Java rules
 - `.github/PULL_REQUEST_TEMPLATE.md`: contribution checklist and AI disclosure

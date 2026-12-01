@@ -23,8 +23,8 @@ The Apache Fluss Kubernetes Operator is being developed to deploy and manage
 Apache Fluss clusters on Kubernetes. Its design uses a `FlussCluster` custom
 resource to describe the desired state of a cluster.
 
-Read the [design proposal (FIP-41)](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775)
-or follow [implementation progress](https://github.com/apache/fluss/issues/3787).
+Read the [design proposal (FIP-41)](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775).
+[DEVIATIONS.md](DEVIATIONS.md) lists where the implementation differs from it.
 
 ## Building
 
