@@ -44,6 +44,14 @@ The operator doesn't depend on `fluss-common` or the `fluss-shaded-*` artifacts.
 
 Pin new dependency versions in the root `pom.xml`, not in module POMs. Keep `fabric8.version` aligned with the version that the pinned JOSDK release is built against.
 
+### Maven plugins
+
+Configure plugins in the root `pom.xml`, following these rules:
+
+- **Plugins that modules run**, such as Spotless, Checkstyle, and flatten: put the version and settings in `<pluginManagement>`, and activate the plugin in the root's `<plugins>`. A module that needs different settings declares the plugin again with only those settings.
+- **Plugins that only some modules run**, such as the CRD generator: put them in `<pluginManagement>` only, and activate them in those modules' POMs.
+- **Checks that cover the whole repository**, such as Apache RAT and the `LICENSE` and `NOTICE` check: configure them in the root's `<plugins>` and mark them `<inherited>false</inherited>`, so they run once, in the root project. Mark the execution, not the plugin, when the plugin also has executions that modules must inherit, as with `maven-enforcer-plugin`.
+
 ### Checkstyle
 
 `tools/maven/checkstyle.xml` is a copy of the apache/fluss file. Its header comment lists the rules that differ. When the apache/fluss file changes, apply the same change here.

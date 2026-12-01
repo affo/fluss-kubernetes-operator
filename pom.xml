@@ -178,8 +178,46 @@
     </dependencies>
 
     <build>
+        <!-- Plugins that modules run go in pluginManagement, with their versions and settings,
+             and the plugins section below activates them. A module can override any setting by
+             declaring the plugin again. Checks that cover the whole repository, such as RAT, run
+             only in the root project and are configured in the plugins section directly. -->
         <pluginManagement>
             <plugins>
+                <!-- The project version is set once, as ${revision}, and every module POM refers to
+                     it ("CI-friendly versions": https://maven.apache.org/guides/mini/guide-maven-ci-friendly.html).
+                     Maven 3 installs and deploys each pom.xml as written, so a published module POM
+                     would still contain ${revision}, and consumers could not resolve its parent.
+                     This plugin writes target/.flattened-pom.xml with the version resolved, and Maven installs
+                     and deploys that file instead. The resolveCiFriendliesOnly mode replaces only
+                     ${revision}, ${sha1}, and ${changelist}, and leaves the rest of the POM unchanged.
+                     Maven 4 resolves these versions natively, so the plugin can go once we move to it. -->
+                <plugin>
+                    <groupId>org.codehaus.mojo</groupId>
+                    <artifactId>flatten-maven-plugin</artifactId>
+                    <version>1.10.1</version>
+                    <configuration>
+                        <updatePomFile>true</updatePomFile>
+                        <flattenMode>resolveCiFriendliesOnly</flattenMode>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <id>flatten</id>
+                            <phase>process-resources</phase>
+                            <goals>
+                                <goal>flatten</goal>
+                            </goals>
+                        </execution>
+                        <execution>
+                            <id>flatten-clean</id>
+                            <phase>clean</phase>
+                            <goals>
+                                <goal>clean</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+
                 <plugin>
                     <groupId>io.fabric8</groupId>
                     <artifactId>crd-generator-maven-plugin</artifactId>
@@ -248,38 +286,9 @@
         </pluginManagement>
 
         <plugins>
-            <!-- The project version is set once, as ${revision}, and every module POM refers to
-                 it ("CI-friendly versions": https://maven.apache.org/guides/mini/guide-maven-ci-friendly.html).
-                 Maven 3 installs and deploys each pom.xml as written, so a published module POM
-                 would still contain ${revision}, and consumers could not resolve its parent.
-                 This plugin writes target/.flattened-pom.xml with the version resolved, and Maven installs
-                 and deploys that file instead. The resolveCiFriendliesOnly mode replaces only
-                 ${revision}, ${sha1}, and ${changelist}, and leaves the rest of the POM unchanged.
-                 Maven 4 resolves these versions natively, so the plugin can go once we move to it. -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>flatten-maven-plugin</artifactId>
-                <version>1.10.1</version>
-                <configuration>
-                    <updatePomFile>true</updatePomFile>
-                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
-                </configuration>
-                <executions>
-                    <execution>
-                        <id>flatten</id>
-                        <phase>process-resources</phase>
-                        <goals>
-                            <goal>flatten</goal>
-                        </goals>
-                    </execution>
-                    <execution>
-                        <id>flatten-clean</id>
-                        <phase>clean</phase>
-                        <goals>
-                            <goal>clean</goal>
-                        </goals>
-                    </execution>
-                </executions>
             </plugin>
 
             <plugin>
@@ -292,14 +301,19 @@
                 <artifactId>spotless-maven-plugin</artifactId>
             </plugin>
 
-            <!-- Every ASF release must ship LICENSE and NOTICE at the root of the source tree. -->
+            <!-- Root-only checks. They cover the whole repository, so they run once, in the root
+                 project, and modules never customize them. -->
+
+            <!-- Every ASF release must ship LICENSE and NOTICE at the root of the source tree.
+                 Only this execution is root-only: the plugin itself stays inherited, so modules
+                 keep the Java and Maven version checks from the Apache parent POM. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
-                <inherited>false</inherited>
                 <executions>
                     <execution>
                         <id>require-license-files</id>
+                        <inherited>false</inherited>
                         <phase>validate</phase>
                         <goals>
                             <goal>enforce</goal>
