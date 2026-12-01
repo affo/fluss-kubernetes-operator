@@ -38,7 +38,7 @@ The code targets Java 17 (`maven.compiler.release`), because JOSDK 5.x requires 
 
 The operator doesn't depend on `fluss-common` or the `fluss-shaded-*` artifacts. So:
 
-- Use `com.fasterxml.jackson` directly. fabric8 and the CRD types depend on it.
+- Use Jackson directly, not a shaded copy. fabric8 8 uses Jackson 3, so import annotations such as `@JsonProperty` from `com.fasterxml.jackson.annotation`, and everything else, such as `ObjectMapper`, from `tools.jackson`. Don't use the Jackson 2 `com.fasterxml.jackson.core` or `com.fasterxml.jackson.databind` packages.
 - Use the JDK instead of Fluss utilities. For example, use `java.util.Objects.requireNonNull` instead of Fluss's `Preconditions`.
 - Don't use Guava. Checkstyle bans `com.google.common`.
 

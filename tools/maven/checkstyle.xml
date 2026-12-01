@@ -30,7 +30,9 @@ This file is based on the checkstyle file of Apache Beam.
 It is copied from apache/fluss (tools/maven/checkstyle.xml). Keep it in sync with that
 file. The operator does not depend on fluss-common or the fluss-shaded artifacts, so this
 copy differs from apache/fluss only where a rule points to them:
-  - com.fasterxml.jackson is allowed, because fabric8 and the CRD types use it directly.
+  - Unshaded Jackson is allowed, because fabric8 and the CRD types use it directly. fabric8 8
+    uses Jackson 3: annotations come from com.fasterxml.jackson.annotation, the rest from
+    tools.jackson.
   - The rules that require Fluss's Preconditions, VisibleForTesting, and InstantiationUtil
     are removed. Guava stays banned as a whole.
 -->
@@ -192,7 +194,7 @@ copy differs from apache/fluss only where a rule points to them:
         </module>
         <module name="IllegalImport">
             <property name="illegalPkgs" value="org.codehaus.jackson"/>
-            <message key="import.illegal" value="{0}; Use com.fasterxml.jackson instead."/>
+            <message key="import.illegal" value="{0}; Use tools.jackson, or com.fasterxml.jackson.annotation for annotations, instead."/>
         </module>
         <module name="IllegalImport">
             <property name="illegalPkgs" value="com.google.common"/>
