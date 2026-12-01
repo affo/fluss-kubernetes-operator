@@ -292,9 +292,41 @@
                 <artifactId>spotless-maven-plugin</artifactId>
             </plugin>
 
+            <!-- Every ASF release must ship LICENSE and NOTICE at the root of the source tree. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <inherited>false</inherited>
+                <executions>
+                    <execution>
+                        <id>require-license-files</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireFilesExist>
+                                    <files>
+                                        <file>${project.basedir}/LICENSE</file>
+                                        <file>${project.basedir}/NOTICE</file>
+                                    </files>
+                                    <message>The LICENSE and NOTICE files must exist at the repository root.</message>
+                                </requireFilesExist>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Checks that every file has the Apache License 2.0 header. Only that license is
+                 approved, so a file with another license header fails too. RAT is pinned to 0.16.1,
+                 as in apache/fluss: RAT 0.17 and later classify shell and batch scripts, such as
+                 mvnw, as binary and skip them. -->
             <plugin>
                 <groupId>org.apache.rat</groupId>
                 <artifactId>apache-rat-plugin</artifactId>
+                <version>0.16.1</version>
                 <inherited>false</inherited>
                 <executions>
                     <execution>
@@ -308,21 +340,36 @@
                 <configuration>
                     <consoleOutput>true</consoleOutput>
                     <excludeSubProjects>false</excludeSubProjects>
-                    <inputExcludes>
-                        <!-- Dot files and directories, such as .github and .mvn. -->
-                        <inputExclude>**/.*</inputExclude>
-                        <inputExclude>**/.*/**</inputExclude>
-                        <!-- Documentation. -->
-                        <inputExclude>**/*.md</inputExclude>
-                        <!-- IDE files. -->
-                        <inputExclude>**/*.iml</inputExclude>
-                        <!-- Build output. -->
-                        <inputExclude>**/target/**</inputExclude>
-                        <inputExclude>**/dependency-reduced-pom.xml</inputExclude>
-                        <!-- Bundled license files. -->
-                        <inputExclude>**/LICENSE*</inputExclude>
-                        <inputExclude>**/NOTICE*</inputExclude>
-                    </inputExcludes>
+                    <numUnapprovedLicenses>0</numUnapprovedLicenses>
+                    <licenses>
+                        <license implementation="org.apache.rat.analysis.license.SimplePatternBasedLicense">
+                            <licenseFamilyCategory>AL2</licenseFamilyCategory>
+                            <licenseFamilyName>Apache License 2.0</licenseFamilyName>
+                            <patterns>
+                                <pattern>Licensed to the Apache Software Foundation (ASF) under one</pattern>
+                            </patterns>
+                        </license>
+                    </licenses>
+                    <licenseFamilies>
+                        <licenseFamily implementation="org.apache.rat.license.SimpleLicenseFamily">
+                            <familyName>Apache License 2.0</familyName>
+                        </licenseFamily>
+                    </licenseFamilies>
+                    <approvedLicenses>
+                        <id>AL2</id>
+                    </approvedLicenses>
+                    <excludes>
+                        <exclude>.git/**</exclude>
+                        <exclude>.idea/**</exclude>
+                        <exclude>.gitignore</exclude>
+                        <exclude>.mvn/**</exclude>
+                        <exclude>**/*.md</exclude>
+                        <exclude>**/*.iml</exclude>
+                        <exclude>**/target/**</exclude>
+                        <exclude>**/dependency-reduced-pom.xml</exclude>
+                        <exclude>**/LICENSE*</exclude>
+                        <exclude>**/NOTICE*</exclude>
+                    </excludes>
                 </configuration>
             </plugin>
         </plugins>
