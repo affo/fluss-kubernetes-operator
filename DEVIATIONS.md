@@ -28,7 +28,22 @@ Discuss significant deviations on
 [dev@fluss.apache.org](https://lists.apache.org/list.html?dev@fluss.apache.org)
 first, and link the thread.
 
-| Area | FIP-41 | Implementation | Reason | Discussion |
-|------|--------|----------------|--------|------------|
+## Entry format
+
+Add each deviation as a subsection under [Deviations](#deviations), titled with
+the area it affects. Use these fields:
+
+```markdown
+### Pod disruption budget for tablet servers
+
+- **FIP-41:** What the FIP specifies, with a link to the relevant section.
+- **Implementation:** What the operator does instead.
+- **Reason:** Why the implementation differs.
+- **Discussion:** A link to the dev@fluss.apache.org thread, or "None" for minor
+  deviations.
+- **Pull request:** A link to the pull request that introduced the deviation.
+```
+
+## Deviations
 
 There are no deviations yet.
