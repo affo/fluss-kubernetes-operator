@@ -80,11 +80,8 @@
         <revision>0.1.0-SNAPSHOT</revision>
 
         <!-- Java Operator SDK 5.x requires Java 17. The Apache parent derives the compiler
-             release and the enforcer rule from javaVersion. -->
+             release (maven.compiler.release) and the enforcer rule from javaVersion. -->
         <javaVersion>17</javaVersion>
-        <maven.compiler.release>${javaVersion}</maven.compiler.release>
-        <minimalMavenBuildVersion>3.9</minimalMavenBuildVersion>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- Kubernetes. Keep fabric8 aligned with the version the JOSDK release is built against. -->
         <josdk.version>5.7.0</josdk.version>
@@ -206,13 +203,6 @@
                             <phase>process-resources</phase>
                             <goals>
                                 <goal>flatten</goal>
-                            </goals>
-                        </execution>
-                        <execution>
-                            <id>flatten-clean</id>
-                            <phase>clean</phase>
-                            <goals>
-                                <goal>clean</goal>
                             </goals>
                         </execution>
                     </executions>

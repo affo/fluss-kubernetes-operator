@@ -58,11 +58,5 @@
             <artifactId>log4j-core</artifactId>
             <scope>runtime</scope>
         </dependency>
-
-        <dependency>
-            <groupId>io.javaoperatorsdk</groupId>
-            <artifactId>operator-framework-junit</artifactId>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
 </project>

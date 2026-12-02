@@ -32,14 +32,14 @@ The API module must not depend on the controller module or on JOSDK.
 
 ### Java 17
 
-The code targets Java 17 (`maven.compiler.release`), because JOSDK 5.x requires it. The Fluss guide's Java 8 rules don't apply: you can use `var`, `List.of()`, records, switch expressions, text blocks, sealed types, and pattern matching for `instanceof`.
+The code targets Java 17 (`javaVersion` in the root `pom.xml`), because JOSDK 5.x requires it. The Fluss guide's Java 8 rules don't apply: you can use `var`, `List.of()`, records, switch expressions, text blocks, sealed types, and pattern matching for `instanceof`.
 
 ### Dependencies
 
-The operator doesn't depend on `fluss-common` or the `fluss-shaded-*` artifacts. So:
+The operator doesn't depend on Fluss artifacts yet. How it calls the Fluss Admin API, which the `FlussCluster` status needs, is still open, and it may add `fluss-client` and with it `fluss-common`. Until then:
 
 - Use Jackson directly, not a shaded copy. fabric8 8 uses Jackson 3, so import annotations such as `@JsonProperty` from `com.fasterxml.jackson.annotation`, and everything else, such as `ObjectMapper`, from `tools.jackson`. Don't use the Jackson 2 `com.fasterxml.jackson.core` or `com.fasterxml.jackson.databind` packages.
-- Use the JDK instead of Fluss utilities. For example, use `java.util.Objects.requireNonNull` instead of Fluss's `Preconditions`.
+- Use the JDK instead of Fluss utilities. For example, use `java.util.Objects.requireNonNull` instead of Fluss's `Preconditions`. Revisit this rule if the operator starts depending on `fluss-common`.
 - Don't use Guava. Checkstyle bans `com.google.common`.
 
 Pin new dependency versions in the root `pom.xml`, not in module POMs. Keep `fabric8.version` aligned with the version that the pinned JOSDK release is built against.
@@ -69,6 +69,8 @@ Configure plugins in the root `pom.xml`, following these rules:
 ```
 
 Spotless, Checkstyle, and Apache RAT run in the `validate` phase and fail the build on any violation. Every new file needs the Apache license header, except the file types that the RAT configuration in `pom.xml` excludes, such as Markdown.
+
+**Code style tools:** The build uses google-java-format 1.28.0 in AOSP style, and Checkstyle 9.3. In IntelliJ IDEA, install the google-java-format plugin version 1.28.0.x and turn on the AOSP style. This overrides the Fluss guide, which pins plugin version 1.7.0.6 for an older formatter. When you change `google-java-format.version` or `checkstyle.version` in `pom.xml`, update this paragraph too.
 
 CI (`.github/workflows/ci.yaml`) runs `./mvnw verify` on JDK 17 for every pull request and every push to `main`. It resolves dependencies only from Maven Central. Use only GitHub Actions that the [ASF allows](https://infra.apache.org/github-actions-policy.html). Actions outside the `actions/*`, `github/*`, and `apache/*` namespaces must be pinned by commit SHA.
 

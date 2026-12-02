@@ -32,7 +32,8 @@ file. The operator does not depend on fluss-common or the fluss-shaded artifacts
 copy differs from apache/fluss only where a rule points to them:
   - Unshaded Jackson is allowed, because fabric8 and the CRD types use it directly. fabric8 8
     uses Jackson 3: annotations come from com.fasterxml.jackson.annotation, the rest from
-    tools.jackson.
+    tools.jackson. The other Jackson 2 packages are banned, and the Jackson messages point
+    to tools.jackson.
   - The rules that require Fluss's Preconditions, VisibleForTesting, and InstantiationUtil
     are removed. Guava stays banned as a whole.
 -->
@@ -141,7 +142,7 @@ copy differs from apache/fluss only where a rule points to them:
         <module name="Regexp">
             <property name="format" value="org\.codehaus\.jettison"/>
             <property name="illegalPattern" value="true"/>
-            <property name="message" value="Use com.fasterxml.jackson instead of jettison."/>
+            <property name="message" value="Use tools.jackson instead of jettison."/>
         </module>
         <!-- forbid the use of JUnit Assertions and Timeout -->
         <module name="Regexp">
@@ -195,6 +196,11 @@ copy differs from apache/fluss only where a rule points to them:
         <module name="IllegalImport">
             <property name="illegalPkgs" value="org.codehaus.jackson"/>
             <message key="import.illegal" value="{0}; Use tools.jackson, or com.fasterxml.jackson.annotation for annotations, instead."/>
+        </module>
+        <module name="IllegalImport">
+            <property name="illegalPkgs"
+                      value="com.fasterxml.jackson.core, com.fasterxml.jackson.databind, com.fasterxml.jackson.dataformat, com.fasterxml.jackson.datatype, com.fasterxml.jackson.module"/>
+            <message key="import.illegal" value="{0}; This is Jackson 2. fabric8 uses Jackson 3, so use tools.jackson instead."/>
         </module>
         <module name="IllegalImport">
             <property name="illegalPkgs" value="com.google.common"/>
