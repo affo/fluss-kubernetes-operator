@@ -1,0 +1,130 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# A FlussCluster that sets every field, based on the example in FIP-41.
+apiVersion: fluss.apache.org/v1alpha1
+kind: FlussCluster
+metadata:
+  name: production-fluss
+spec:
+  image: apache/fluss:1.0.0
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets:
+    - name: my-registry-secret
+  configurationOverrides:
+    zookeeper.address: zk1:2181,zk2:2181,zk3:2181
+    zookeeper.path.root: /fluss/production
+    kv.snapshot.interval: 30s
+    env.java.opts.tablet-server: -XX:MaxDirectMemorySize=2g
+  coordinator:
+    replicas: 2
+    image: apache/fluss:1.0.0
+    resources:
+      requests:
+        cpu: "1"
+        memory: 2Gi
+      limits:
+        cpu: "2"
+        memory: 4Gi
+    podTemplate:
+      nodeSelector:
+        disktype: ssd
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: fluss
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 9999
+      annotations:
+        example.com/owner: streaming
+      labels:
+        tier: storage
+    podDisruptionBudget:
+      enabled: true
+      maxUnavailable: 1
+  tabletServer:
+    replicas: 3
+    image: apache/fluss:1.0.0
+    resources:
+      requests:
+        cpu: "2"
+        memory: 8Gi
+      limits:
+        cpu: "4"
+        memory: 16Gi
+    storage:
+      dataDir: /var/fluss/data
+      persistence:
+        enabled: true
+        storageClassName: fast-ssd
+        size: 500Gi
+    podTemplate:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/component: tablet-server
+    podDisruptionBudget:
+      enabled: true
+      maxUnavailable: 0
+  listeners:
+    internal:
+      name: FLUSS
+      port: 9123
+    client:
+      name: CLIENT
+      port: 9124
+      serviceType: ClusterIP
+      annotations:
+        example.com/team: streaming
+  rollingUpgrade:
+    controlledShutdownTimeout: 5m
+status:
+  observedGeneration: 5
+  observedConfigHash: sha256:4a1f
+  coordinator:
+    ready: 2
+    desired: 2
+    activePod: production-fluss-coordinator-server-0
+    pods:
+      - name: production-fluss-coordinator-server-0
+        ready: true
+      - name: production-fluss-coordinator-server-1
+        ready: true
+  tabletServer:
+    ready: 3
+    desired: 3
+    pods:
+      - name: production-fluss-tablet-server-0
+        ready: true
+      - name: production-fluss-tablet-server-1
+        ready: true
+      - name: production-fluss-tablet-server-2
+        ready: true
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: ClusterReady
+      message: All servers are ready.
+      lastTransitionTime: "2026-04-27T00:00:00Z"
+      observedGeneration: 5

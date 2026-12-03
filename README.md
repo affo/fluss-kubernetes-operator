@@ -45,6 +45,18 @@ The project has 2 modules:
   the generated CRD.
 - `fluss-kubernetes-operator`: the controller.
 
+The build generates the CRD from the API types. A copy is committed at
+`helm/fluss-kubernetes-operator/crds/`, and the build fails if the copy is out
+of date. After you change the API types, update it:
+
+```bash
+tools/update-crd.sh
+```
+
+The CRD validation tests run a real Kubernetes API server with
+[kube-api-test](https://github.com/fabric8io/kubernetes-client/tree/main/junit/kube-api-test).
+The first run downloads about 210 MB of binaries to `~/.kubeapitest`.
+
 ## Contributing
 
 Use the [operator issue tracker](https://github.com/apache/fluss-kubernetes-operator/issues)

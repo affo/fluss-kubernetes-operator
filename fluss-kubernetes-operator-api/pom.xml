@@ -43,5 +43,37 @@
             <groupId>io.fabric8</groupId>
             <artifactId>generator-annotations</artifactId>
         </dependency>
+
+        <dependency>
+            <groupId>io.fabric8</groupId>
+            <artifactId>kubernetes-client</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Runs a real kube-apiserver and etcd for the CRD validation tests. It downloads the
+             binaries to ~/.kubeapitest on first use, outside Maven. -->
+        <dependency>
+            <groupId>io.fabric8</groupId>
+            <artifactId>kube-api-test-client-inject</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Writes the CRD to target/classes/META-INF/fabric8/ in process-classes.
+                 CrdTest checks that the copy committed under helm/ matches it. -->
+            <plugin>
+                <groupId>io.fabric8</groupId>
+                <artifactId>crd-generator-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>generate-crd</id>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

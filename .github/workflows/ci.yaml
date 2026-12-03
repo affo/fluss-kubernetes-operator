@@ -49,6 +49,13 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: 'maven'
+      - name: Cache the kube-api-test binaries
+        # The CRD validation tests download kube-apiserver and etcd (about 210 MB) on first use.
+        # Keep the key in sync with kubeAPIVersion in FlussClusterValidationTest.
+        uses: actions/cache@v6
+        with:
+          path: ~/.kubeapitest/k8s
+          key: kubeapitest-${{ runner.os }}-1.29.0
       - name: Build and verify
         # The settings file mirrors every repository to Maven Central, so the build
         # fails if a dependency is only available elsewhere.

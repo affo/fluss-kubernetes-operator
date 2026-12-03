@@ -1,0 +1,61 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *    http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.apache.fluss.kubernetes.operator.api.spec;
+
+import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import io.fabric8.generator.annotation.Default;
+import io.fabric8.generator.annotation.Min;
+
+/**
+ * The desired state of the CoordinatorServers. One is the leader, and the others are standbys that
+ * take over if it fails.
+ */
+public class CoordinatorServerSpec extends ComponentSpec {
+
+    @Default("1")
+    @Min(1)
+    @JsonPropertyDescription(
+            "Number of CoordinatorServer pods. With more than 1, one is the leader and the others"
+                    + " are standbys that take over if it fails.")
+    private Integer replicas;
+
+    // Off by default: with a single CoordinatorServer, a budget that allows no evictions would
+    // block every node drain. When it's off, the StatefulSet recreates an evicted pod elsewhere.
+    @Default("{\"enabled\": false}")
+    @JsonPropertyDescription(
+            "The PodDisruptionBudget for the CoordinatorServer pods. Off by default. If you run"
+                    + " more than 1 CoordinatorServer, consider enabling it with maxUnavailable"
+                    + " set to 1.")
+    private PodDisruptionBudgetSpec podDisruptionBudget;
+
+    public Integer getReplicas() {
+        return replicas;
+    }
+
+    public void setReplicas(Integer replicas) {
+        this.replicas = replicas;
+    }
+
+    public PodDisruptionBudgetSpec getPodDisruptionBudget() {
+        return podDisruptionBudget;
+    }
+
+    public void setPodDisruptionBudget(PodDisruptionBudgetSpec podDisruptionBudget) {
+        this.podDisruptionBudget = podDisruptionBudget;
+    }
+}

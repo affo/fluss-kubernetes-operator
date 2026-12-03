@@ -68,6 +68,8 @@ Configure plugins in the root `pom.xml`, following these rules:
 ./mvnw test -pl fluss-kubernetes-operator -Dtest=SomeTest           # Run one test
 ```
 
+**CRD:** `crd-generator-maven-plugin` generates the CRD from the API types. The copy committed at `helm/fluss-kubernetes-operator/crds/` must match it, or `CrdTest` fails. After changing the API types, run `tools/update-crd.sh`, which regenerates the CRD and writes the committed copy with a license header. Describe every new field with `@JsonPropertyDescription`, not only Javadoc: the generator reads only the annotation, and `CrdTest` fails on a field without a description. A CEL rule on an object whose schema has `default: {}` must guard each child field it reads with `has()`, or the CRD fails to install.
+
 Spotless, Checkstyle, and Apache RAT run in the `validate` phase and fail the build on any violation. Every new file needs the Apache license header, except the file types that the RAT configuration in `pom.xml` excludes, such as Markdown.
 
 **Code style tools:** The build uses google-java-format 1.28.0 in AOSP style, and Checkstyle 9.3. In IntelliJ IDEA, install the google-java-format plugin version 1.28.0.x and turn on the AOSP style. This overrides the Fluss guide, which pins plugin version 1.7.0.6 for an older formatter. When you change `google-java-format.version` or `checkstyle.version` in `pom.xml`, update this paragraph too.
@@ -87,6 +89,8 @@ Follow section 12 of the Fluss guide, with these names:
 
 - `README.md`: project overview and build commands
 - `DEVIATIONS.md`: differences between the implementation and FIP-41
+- `helm/fluss-kubernetes-operator/crds/`: the generated `FlussCluster` CRD
+- `tools/update-crd.sh`: updates the committed CRD
 - `pom.xml`: dependency versions and plugin configuration
 - `tools/maven/checkstyle.xml`: enforced Java rules
 - `.github/PULL_REQUEST_TEMPLATE.md`: contribution checklist and AI disclosure
