@@ -32,7 +32,19 @@ The API module must not depend on the controller module or on JOSDK.
 
 ### Java 17
 
-The code targets Java 17 (`javaVersion` in the root `pom.xml`), because JOSDK 5.x requires it. The Fluss guide's Java 8 rules don't apply: you can use `var`, `List.of()`, records, switch expressions, text blocks, sealed types, and pattern matching for `instanceof`.
+The code targets Java 17 (`javaVersion` in the root `pom.xml`), because JOSDK 5.x requires it. The Fluss guide's Java 8 rules don't apply.
+
+Prefer Java 17 features wherever they make the code shorter or clearer:
+
+- Records for value types and for test cases, such as the inputs of a parameterized test.
+- Text blocks for inline YAML or JSON.
+- `var` where the type is obvious from the right-hand side.
+- Switch expressions, and pattern matching for `instanceof`.
+- `List.of()`, `Map.of()`, and `Set.of()` for small immutable collections.
+
+Some code can't use these features. Each exception says why, so that it can be revisited when the reason goes away:
+
+- **API types** (`fluss-kubernetes-operator-api`, the spec and status classes): plain mutable classes with getters and setters, not records. The fabric8 CRD generator and Jackson read and fill them as beans, and records can't extend a base class such as `ComponentSpec`.
 
 ### Dependencies
 
