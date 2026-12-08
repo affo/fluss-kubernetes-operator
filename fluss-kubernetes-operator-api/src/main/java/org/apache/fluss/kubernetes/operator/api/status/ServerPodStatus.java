@@ -20,27 +20,6 @@ package org.apache.fluss.kubernetes.operator.api.status;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 
 /** The observed state of one Fluss server pod. */
-public class ServerPodStatus {
-
-    @JsonPropertyDescription("Pod name.")
-    private String name;
-
-    @JsonPropertyDescription("Whether the pod is ready.")
-    private Boolean ready;
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public Boolean getReady() {
-        return ready;
-    }
-
-    public void setReady(Boolean ready) {
-        this.ready = ready;
-    }
-}
+public record ServerPodStatus(
+        @JsonPropertyDescription("Pod name.") String name,
+        @JsonPropertyDescription("Whether the pod is ready.") Boolean ready) {}

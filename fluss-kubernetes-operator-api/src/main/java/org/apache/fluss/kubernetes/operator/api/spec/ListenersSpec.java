@@ -27,37 +27,19 @@ import io.fabric8.generator.annotation.ValidationRule;
  */
 @ValidationRule(
         value =
-                "!has(self.internal) || !has(self.client)"
-                        + " || self.internal.name != self.client.name",
+                """
+                !has(self.internal) || !has(self.client)
+                || self.internal.name != self.client.name""",
         message = "listeners.internal.name and listeners.client.name must differ")
 @ValidationRule(
         value =
-                "!has(self.internal) || !has(self.client)"
-                        + " || self.internal.port != self.client.port",
+                """
+                !has(self.internal) || !has(self.client)
+                || self.internal.port != self.client.port""",
         message = "listeners.internal.port and listeners.client.port must differ")
-public class ListenersSpec {
-
-    @Default("{}")
-    @JsonPropertyDescription("The listener the servers use to talk to each other.")
-    private InternalListenerSpec internal;
-
-    @Default("{}")
-    @JsonPropertyDescription("The listener clients connect to.")
-    private ClientListenerSpec client;
-
-    public InternalListenerSpec getInternal() {
-        return internal;
-    }
-
-    public void setInternal(InternalListenerSpec internal) {
-        this.internal = internal;
-    }
-
-    public ClientListenerSpec getClient() {
-        return client;
-    }
-
-    public void setClient(ClientListenerSpec client) {
-        this.client = client;
-    }
-}
+public record ListenersSpec(
+        @Default("{}")
+                @JsonPropertyDescription("The listener the servers use to talk to each other.")
+                InternalListenerSpec internal,
+        @Default("{}") @JsonPropertyDescription("The listener clients connect to.")
+                ClientListenerSpec client) {}

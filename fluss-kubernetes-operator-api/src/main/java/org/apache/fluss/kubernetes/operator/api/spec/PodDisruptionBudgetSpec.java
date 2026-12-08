@@ -22,34 +22,16 @@ import io.fabric8.generator.annotation.Default;
 import io.fabric8.generator.annotation.Min;
 
 /** A PodDisruptionBudget the operator creates for a component's pods. */
-public class PodDisruptionBudgetSpec {
-
-    @Default("true")
-    @JsonPropertyDescription("Whether the operator creates the PodDisruptionBudget.")
-    private Boolean enabled;
-
-    @Default("0")
-    @Min(0)
-    @JsonPropertyDescription(
-            "Maximum number of this component's pods that evictions, such as node drains, can"
-                    + " take down at the same time. The default, 0, blocks all evictions. Restarts"
-                    + " by the operator don't go through evictions, so this setting doesn't affect"
-                    + " them.")
-    private Integer maxUnavailable;
-
-    public Boolean getEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(Boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public Integer getMaxUnavailable() {
-        return maxUnavailable;
-    }
-
-    public void setMaxUnavailable(Integer maxUnavailable) {
-        this.maxUnavailable = maxUnavailable;
-    }
-}
+public record PodDisruptionBudgetSpec(
+        @Default("true")
+                @JsonPropertyDescription("Whether the operator creates the PodDisruptionBudget.")
+                Boolean enabled,
+        @Default("0")
+                @Min(0)
+                @JsonPropertyDescription(
+                        """
+                        Maximum number of this component's pods that evictions, such as node \
+                        drains, can take down at the same time. The default, 0, blocks all \
+                        evictions. Restarts by the operator don't go through evictions, so this \
+                        setting doesn't affect them.""")
+                Integer maxUnavailable) {}

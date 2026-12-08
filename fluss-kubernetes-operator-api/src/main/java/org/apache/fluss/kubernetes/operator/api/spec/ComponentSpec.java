@@ -17,61 +17,52 @@
 
 package org.apache.fluss.kubernetes.operator.api.spec;
 
-import com.fasterxml.jackson.annotation.JsonPropertyDescription;
-import io.fabric8.generator.annotation.Size;
-import io.fabric8.generator.annotation.ValidationRule;
 import io.fabric8.kubernetes.api.model.ResourceRequirements;
 
-/** Settings that the CoordinatorServers and the TabletServers share. */
-public abstract class ComponentSpec {
+/**
+ * Settings that the CoordinatorServers and the TabletServers share, so the operator can build the
+ * pods of either component the same way.
+ *
+ * <p>The schema annotations sit on the record components of each implementation. The constants
+ * below keep the shared ones in one place.
+ */
+public interface ComponentSpec {
 
-    @Size(min = 1)
-    @JsonPropertyDescription(
-            "Image for this component's pods. Overrides spec.image. Omit it to use spec.image.")
-    private String image;
+    /** Description of {@link #image()}. */
+    String IMAGE_DESCRIPTION =
+            "Image for this component's pods. Overrides spec.image. Omit it to use spec.image.";
+
+    /** Description of {@link #resources()}. */
+    String RESOURCES_DESCRIPTION =
+            """
+            Resource requests and limits of the Fluss server container. Requests can't exceed \
+            limits for cpu, memory, or ephemeral-storage.""";
 
     // Checks a fixed list of resources rather than every key of the requests map: an all() over
     // an unbounded map can exceed the CEL cost budget, and then the CRD fails to install.
     // Quantities are int-or-string, so string() turns integers such as "cpu: 2" into strings.
-    @JsonPropertyDescription(
-            "Resource requests and limits of the Fluss server container. Requests can't exceed"
-                    + " limits for cpu, memory, or ephemeral-storage.")
-    @ValidationRule(
-            value =
-                    "!has(self.requests) || !has(self.limits)"
-                            + " || ['cpu', 'memory', 'ephemeral-storage'].all(r,"
-                            + " !(r in self.requests) || !(r in self.limits)"
-                            + " || quantity(string(self.requests[r]))"
-                            + ".compareTo(quantity(string(self.limits[r]))) <= 0)",
-            message =
-                    "resources.requests can't exceed resources.limits for cpu, memory, or"
-                            + " ephemeral-storage")
-    private ResourceRequirements resources;
+    /** CEL rule of the implementing records: requests can't exceed limits. */
+    String RESOURCES_RULE =
+            """
+            !has(self.resources) || !has(self.resources.requests) || !has(self.resources.limits)
+            || ['cpu', 'memory', 'ephemeral-storage'].all(r,
+                !(r in self.resources.requests) || !(r in self.resources.limits)
+                || quantity(string(self.resources.requests[r]))
+                    .compareTo(quantity(string(self.resources.limits[r]))) <= 0)""";
 
-    @JsonPropertyDescription("Scheduling and metadata settings for this component's pods.")
-    private PodTemplate podTemplate;
+    /** Error message of {@link #RESOURCES_RULE}. */
+    String RESOURCES_RULE_MESSAGE =
+            "resources.requests can't exceed resources.limits for cpu, memory, or ephemeral-storage";
 
-    public String getImage() {
-        return image;
-    }
+    /** Description of {@link #podTemplate()}. */
+    String POD_TEMPLATE_DESCRIPTION = "Scheduling and metadata settings for this component's pods.";
 
-    public void setImage(String image) {
-        this.image = image;
-    }
+    /** Image of this component's pods, or {@code null} to use {@code spec.image}. */
+    String image();
 
-    public ResourceRequirements getResources() {
-        return resources;
-    }
+    /** Resource requests and limits of the Fluss server container. */
+    ResourceRequirements resources();
 
-    public void setResources(ResourceRequirements resources) {
-        this.resources = resources;
-    }
-
-    public PodTemplate getPodTemplate() {
-        return podTemplate;
-    }
-
-    public void setPodTemplate(PodTemplate podTemplate) {
-        this.podTemplate = podTemplate;
-    }
+    /** Scheduling and metadata settings for this component's pods. */
+    PodTemplate podTemplate();
 }

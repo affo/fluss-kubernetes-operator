@@ -17,5 +17,13 @@
 
 package org.apache.fluss.kubernetes.operator.api.status;
 
+import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+
+import java.util.List;
+
 /** The observed state of the TabletServers. */
-public class TabletServerStatus extends ComponentStatus {}
+public record TabletServerStatus(
+        @JsonPropertyDescription(ComponentStatus.READY_DESCRIPTION) Integer ready,
+        @JsonPropertyDescription(ComponentStatus.DESIRED_DESCRIPTION) Integer desired,
+        @JsonPropertyDescription(ComponentStatus.PODS_DESCRIPTION) List<ServerPodStatus> pods)
+        implements ComponentStatus {}

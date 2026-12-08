@@ -36,15 +36,12 @@ The code targets Java 17 (`javaVersion` in the root `pom.xml`), because JOSDK 5.
 
 Prefer Java 17 features wherever they make the code shorter or clearer:
 
-- Records for value types and for test cases, such as the inputs of a parameterized test.
-- Text blocks for inline YAML or JSON.
-- `var` where the type is obvious from the right-hand side.
+- Records for value types, including the API's spec and status types, and for test cases, such as the inputs of a parameterized test. Interfaces, not abstract classes, for what records share, such as `ComponentSpec`.
+- Text blocks for inline YAML or JSON, and for long annotation values such as CEL rules and field descriptions. End a description's lines with `\` to keep it on one line in the CRD.
 - Switch expressions, and pattern matching for `instanceof`.
 - `List.of()`, `Map.of()`, and `Set.of()` for small immutable collections.
 
-Some code can't use these features. Each exception says why, so that it can be revisited when the reason goes away:
-
-- **API types** (`fluss-kubernetes-operator-api`, the spec and status classes): plain mutable classes with getters and setters, not records. The fabric8 CRD generator and Jackson read and fill them as beans, and records can't extend a base class such as `ComponentSpec`.
+Write the type of a local variable. Use `var` only when the right-hand side names it, as in `new` or a cast.
 
 ### Dependencies
 
@@ -80,7 +77,7 @@ Configure plugins in the root `pom.xml`, following these rules:
 ./mvnw test -pl fluss-kubernetes-operator -Dtest=SomeTest           # Run one test
 ```
 
-**CRD:** `crd-generator-maven-plugin` generates the CRD from the API types. The copy committed at `helm/fluss-kubernetes-operator/crds/` must match it, or `CrdTest` fails. After changing the API types, run `tools/update-crd.sh`, which regenerates the CRD and writes the committed copy with a license header. Describe every new field with `@JsonPropertyDescription`, not only Javadoc: the generator reads only the annotation, and `CrdTest` fails on a field without a description. A CEL rule on an object whose schema has `default: {}` must guard each child field it reads with `has()`, or the CRD fails to install.
+**CRD:** `crd-generator-maven-plugin` generates the CRD from the API types. The copy committed at `helm/fluss-kubernetes-operator/crds/` must match it, or `CrdTest` fails. After changing the API types, run `tools/update-crd.sh`, which regenerates the CRD and writes the committed copy with a license header. Describe every new field with `@JsonPropertyDescription`, not only Javadoc: the generator reads only the annotation, and `CrdTest` fails on a field without a description. A CEL rule on an object whose schema has `default: {}` must guard each child field it reads with `has()`, or the CRD fails to install. Put a field's CEL rule on the enclosing record, with `fieldPath` set to the field: on a record component, Java copies `@ValidationRule` to both the field and the accessor, and the generator then writes the rule twice.
 
 Spotless, Checkstyle, and Apache RAT run in the `validate` phase and fail the build on any violation. Every new file needs the Apache license header, except the file types that the RAT configuration in `pom.xml` excludes, such as Markdown.
 

@@ -50,18 +50,6 @@ spec:
                   \ 'tablet-server.port', 'data.dir', 'data.dirs', 'tablet-server.id'.\
                   \ Values are stored in plain text, so don't put credentials here."
                 type: "object"
-                x-kubernetes-validations:
-                - message: "configurationOverrides can't set keys that the operator\
-                    \ sets"
-                  messageExpression: "\"configurationOverrides can't set keys that\
-                    \ the operator sets, such as \" + ['bind.listeners', 'advertised.listeners',\
-                    \ 'internal.listener.name', 'coordinator.host', 'coordinator.port',\
-                    \ 'tablet-server.host', 'tablet-server.port', 'data.dir', 'data.dirs',\
-                    \ 'tablet-server.id'].filter(k, k in self)[0]"
-                  rule: "['bind.listeners', 'advertised.listeners', 'internal.listener.name',\
-                    \ 'coordinator.host', 'coordinator.port', 'tablet-server.host',\
-                    \ 'tablet-server.port', 'data.dir', 'data.dirs', 'tablet-server.id'].all(k,\
-                    \ !(k in self))"
               coordinator:
                 default: {}
                 description: "The CoordinatorServers."
@@ -575,14 +563,17 @@ spec:
                           x-kubernetes-int-or-string: true
                         type: "object"
                     type: "object"
-                    x-kubernetes-validations:
-                    - message: "resources.requests can't exceed resources.limits for\
-                        \ cpu, memory, or ephemeral-storage"
-                      rule: "!has(self.requests) || !has(self.limits) || ['cpu', 'memory',\
-                        \ 'ephemeral-storage'].all(r, !(r in self.requests) || !(r\
-                        \ in self.limits) || quantity(string(self.requests[r])).compareTo(quantity(string(self.limits[r])))\
-                        \ <= 0)"
                 type: "object"
+                x-kubernetes-validations:
+                - fieldPath: ".resources"
+                  message: "resources.requests can't exceed resources.limits for cpu,\
+                    \ memory, or ephemeral-storage"
+                  rule: |-
+                    !has(self.resources) || !has(self.resources.requests) || !has(self.resources.limits)
+                    || ['cpu', 'memory', 'ephemeral-storage'].all(r,
+                        !(r in self.resources.requests) || !(r in self.resources.limits)
+                        || quantity(string(self.resources.requests[r]))
+                            .compareTo(quantity(string(self.resources.limits[r]))) <= 0)
               image:
                 description: "Fluss image for all pods, such as apache/fluss:1.0.0.\
                   \ coordinator.image and tabletServer.image override it."
@@ -663,12 +654,14 @@ spec:
                 x-kubernetes-validations:
                 - message: "listeners.internal.name and listeners.client.name must\
                     \ differ"
-                  rule: "!has(self.internal) || !has(self.client) || self.internal.name\
-                    \ != self.client.name"
+                  rule: |-
+                    !has(self.internal) || !has(self.client)
+                    || self.internal.name != self.client.name
                 - message: "listeners.internal.port and listeners.client.port must\
                     \ differ"
-                  rule: "!has(self.internal) || !has(self.client) || self.internal.port\
-                    \ != self.client.port"
+                  rule: |-
+                    !has(self.internal) || !has(self.client)
+                    || self.internal.port != self.client.port
               rollingUpgrade:
                 default: {}
                 description: "How the operator restarts servers."
@@ -679,11 +672,14 @@ spec:
                       \ handing over leadership, before it's killed. A Go duration\
                       \ of at least 1s, such as 5m or 90s."
                     type: "string"
-                    x-kubernetes-validations:
-                    - message: "rollingUpgrade.controlledShutdownTimeout must be a\
-                        \ duration of at least 1s, such as 5m"
-                      rule: "duration(self) >= duration('1s')"
                 type: "object"
+                x-kubernetes-validations:
+                - fieldPath: ".controlledShutdownTimeout"
+                  message: "rollingUpgrade.controlledShutdownTimeout must be a duration\
+                    \ of at least 1s, such as 5m"
+                  rule: |-
+                    !has(self.controlledShutdownTimeout)
+                    || duration(self.controlledShutdownTimeout) >= duration('1s')
               tabletServer:
                 default: {}
                 description: "The TabletServers."
@@ -1190,13 +1186,6 @@ spec:
                           x-kubernetes-int-or-string: true
                         type: "object"
                     type: "object"
-                    x-kubernetes-validations:
-                    - message: "resources.requests can't exceed resources.limits for\
-                        \ cpu, memory, or ephemeral-storage"
-                      rule: "!has(self.requests) || !has(self.limits) || ['cpu', 'memory',\
-                        \ 'ephemeral-storage'].all(r, !(r in self.requests) || !(r\
-                        \ in self.limits) || quantity(string(self.requests[r])).compareTo(quantity(string(self.limits[r])))\
-                        \ <= 0)"
                   storage:
                     default: {}
                     description: "Where each TabletServer stores its data."
@@ -1224,10 +1213,6 @@ spec:
                               \ such as 500Gi. Required when persistence is enabled.\
                               \ Can't change after creation."
                             type: "string"
-                            x-kubernetes-validations:
-                            - message: "persistence.size must be a positive Kubernetes\
-                                \ quantity, such as 500Gi"
-                              rule: "isQuantity(self) && quantity(self).isGreaterThan(quantity('0'))"
                           storageClassName:
                             description: "StorageClass of the claims. Required when\
                               \ persistence is enabled. Set it to \"\" to bind only\
@@ -1238,24 +1223,56 @@ spec:
                         x-kubernetes-validations:
                         - message: "persistence.storageClassName and persistence.size\
                             \ are required when persistence is enabled"
-                          rule: "!has(self.enabled) || !self.enabled || (has(self.storageClassName)\
-                            \ && has(self.size))"
+                          rule: |-
+                            !has(self.enabled) || !self.enabled
+                            || (has(self.storageClassName) && has(self.size))
                         - message: "persistence.enabled can't change after creation"
-                          rule: "has(self.enabled) == has(oldSelf.enabled) && (!has(self.enabled)\
-                            \ || self.enabled == oldSelf.enabled)"
+                          rule: |-
+                            has(self.enabled) == has(oldSelf.enabled)
+                            && (!has(self.enabled) || self.enabled == oldSelf.enabled)
                         - message: "persistence.storageClassName can't change after\
                             \ creation"
-                          rule: "has(self.storageClassName) == has(oldSelf.storageClassName)\
-                            \ && (!has(self.storageClassName) || self.storageClassName\
-                            \ == oldSelf.storageClassName)"
+                          rule: |-
+                            has(self.storageClassName) == has(oldSelf.storageClassName)
+                            && (!has(self.storageClassName)
+                                || self.storageClassName == oldSelf.storageClassName)
                         - message: "persistence.size can't change after creation"
-                          rule: "has(self.size) == has(oldSelf.size) && (!has(self.size)\
-                            \ || self.size == oldSelf.size)"
+                          rule: |-
+                            has(self.size) == has(oldSelf.size)
+                            && (!has(self.size) || self.size == oldSelf.size)
+                        - fieldPath: ".size"
+                          message: "persistence.size must be a positive Kubernetes\
+                            \ quantity, such as 500Gi"
+                          rule: |-
+                            !has(self.size)
+                            || (isQuantity(self.size) && quantity(self.size).isGreaterThan(quantity('0')))
                     type: "object"
                 type: "object"
+                x-kubernetes-validations:
+                - fieldPath: ".resources"
+                  message: "resources.requests can't exceed resources.limits for cpu,\
+                    \ memory, or ephemeral-storage"
+                  rule: |-
+                    !has(self.resources) || !has(self.resources.requests) || !has(self.resources.limits)
+                    || ['cpu', 'memory', 'ephemeral-storage'].all(r,
+                        !(r in self.resources.requests) || !(r in self.resources.limits)
+                        || quantity(string(self.resources.requests[r]))
+                            .compareTo(quantity(string(self.resources.limits[r]))) <= 0)
             required:
             - "image"
             type: "object"
+            x-kubernetes-validations:
+            - fieldPath: ".configurationOverrides"
+              message: "configurationOverrides can't set keys that the operator sets"
+              messageExpression: "\"configurationOverrides can't set keys that the\
+                \ operator sets, such as \" + ['bind.listeners', 'advertised.listeners',\
+                \ 'internal.listener.name', 'coordinator.host', 'coordinator.port',\
+                \ 'tablet-server.host', 'tablet-server.port', 'data.dir', 'data.dirs',\
+                \ 'tablet-server.id'].filter(k, k in self.configurationOverrides)[0]"
+              rule: "!has(self.configurationOverrides) || ['bind.listeners', 'advertised.listeners',\
+                \ 'internal.listener.name', 'coordinator.host', 'coordinator.port',\
+                \ 'tablet-server.host', 'tablet-server.port', 'data.dir', 'data.dirs',\
+                \ 'tablet-server.id'].all(k, !(k in self.configurationOverrides))"
           status:
             properties:
               conditions:

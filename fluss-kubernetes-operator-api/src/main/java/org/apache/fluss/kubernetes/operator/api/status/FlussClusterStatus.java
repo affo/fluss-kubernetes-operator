@@ -29,63 +29,18 @@ import java.util.List;
  * field: independent conditions can overlap, such as degraded while upgrading, and a single enum
  * can't.
  */
-public class FlussClusterStatus {
-
-    @JsonPropertyDescription("metadata.generation of the spec the operator last reconciled.")
-    private Long observedGeneration;
-
-    @JsonPropertyDescription(
-            "Hash of the server configuration the operator last rendered from the spec.")
-    private String observedConfigHash;
-
-    @JsonPropertyDescription("State of the CoordinatorServers.")
-    private CoordinatorServerStatus coordinator;
-
-    @JsonPropertyDescription("State of the TabletServers.")
-    private TabletServerStatus tabletServer;
-
-    @JsonPropertyDescription(
-            "Current state of the cluster, such as Ready, Progressing, and Degraded, with one"
-                    + " entry per type.")
-    private List<Condition> conditions;
-
-    public Long getObservedGeneration() {
-        return observedGeneration;
-    }
-
-    public void setObservedGeneration(Long observedGeneration) {
-        this.observedGeneration = observedGeneration;
-    }
-
-    public String getObservedConfigHash() {
-        return observedConfigHash;
-    }
-
-    public void setObservedConfigHash(String observedConfigHash) {
-        this.observedConfigHash = observedConfigHash;
-    }
-
-    public CoordinatorServerStatus getCoordinator() {
-        return coordinator;
-    }
-
-    public void setCoordinator(CoordinatorServerStatus coordinator) {
-        this.coordinator = coordinator;
-    }
-
-    public TabletServerStatus getTabletServer() {
-        return tabletServer;
-    }
-
-    public void setTabletServer(TabletServerStatus tabletServer) {
-        this.tabletServer = tabletServer;
-    }
-
-    public List<Condition> getConditions() {
-        return conditions;
-    }
-
-    public void setConditions(List<Condition> conditions) {
-        this.conditions = conditions;
-    }
-}
+public record FlussClusterStatus(
+        @JsonPropertyDescription("metadata.generation of the spec the operator last reconciled.")
+                Long observedGeneration,
+        @JsonPropertyDescription(
+                        "Hash of the server configuration the operator last rendered from the"
+                                + " spec.")
+                String observedConfigHash,
+        @JsonPropertyDescription("State of the CoordinatorServers.")
+                CoordinatorServerStatus coordinator,
+        @JsonPropertyDescription("State of the TabletServers.") TabletServerStatus tabletServer,
+        @JsonPropertyDescription(
+                        """
+                        Current state of the cluster, such as Ready, Progressing, and Degraded, \
+                        with one entry per type.""")
+                List<Condition> conditions) {}

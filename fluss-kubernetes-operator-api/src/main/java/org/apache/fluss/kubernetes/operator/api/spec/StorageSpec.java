@@ -22,31 +22,15 @@ import io.fabric8.generator.annotation.Default;
 import io.fabric8.generator.annotation.Pattern;
 
 /** Where a TabletServer stores its data. */
-public class StorageSpec {
-
-    @Default("/var/fluss/data")
-    @Pattern("^/.+")
-    @JsonPropertyDescription(
-            "Absolute path of the data directory inside the TabletServer container, other than /.")
-    private String dataDir;
-
-    @Default("{}")
-    @JsonPropertyDescription("The PersistentVolumeClaim that holds each TabletServer's data.")
-    private PersistenceSpec persistence;
-
-    public String getDataDir() {
-        return dataDir;
-    }
-
-    public void setDataDir(String dataDir) {
-        this.dataDir = dataDir;
-    }
-
-    public PersistenceSpec getPersistence() {
-        return persistence;
-    }
-
-    public void setPersistence(PersistenceSpec persistence) {
-        this.persistence = persistence;
-    }
-}
+public record StorageSpec(
+        @Default("/var/fluss/data")
+                @Pattern("^/.+")
+                @JsonPropertyDescription(
+                        """
+                        Absolute path of the data directory inside the TabletServer container, \
+                        other than /.""")
+                String dataDir,
+        @Default("{}")
+                @JsonPropertyDescription(
+                        "The PersistentVolumeClaim that holds each TabletServer's data.")
+                PersistenceSpec persistence) {}

@@ -17,27 +17,21 @@
 
 package org.apache.fluss.kubernetes.operator.api;
 
-import org.apache.fluss.kubernetes.operator.api.spec.ClientListenerSpec;
-import org.apache.fluss.kubernetes.operator.api.spec.CoordinatorServerSpec;
 import org.apache.fluss.kubernetes.operator.api.spec.FlussClusterSpec;
 import org.apache.fluss.kubernetes.operator.api.spec.ImagePullPolicy;
-import org.apache.fluss.kubernetes.operator.api.spec.InternalListenerSpec;
-import org.apache.fluss.kubernetes.operator.api.spec.ListenersSpec;
 import org.apache.fluss.kubernetes.operator.api.spec.PersistenceSpec;
-import org.apache.fluss.kubernetes.operator.api.spec.RollingUpgradeSpec;
 import org.apache.fluss.kubernetes.operator.api.spec.ServiceType;
-import org.apache.fluss.kubernetes.operator.api.spec.StorageSpec;
-import org.apache.fluss.kubernetes.operator.api.spec.TabletServerSpec;
 
 import io.fabric8.kubeapitest.junit.EnableKubeAPIServer;
 import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
-import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
-import io.fabric8.kubernetes.api.model.Quantity;
-import io.fabric8.kubernetes.api.model.ResourceRequirements;
-import io.fabric8.kubernetes.api.model.ResourceRequirementsBuilder;
+import io.fabric8.kubernetes.api.model.GenericKubernetesResourceList;
 import io.fabric8.kubernetes.api.model.apiextensions.v1.CustomResourceDefinition;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
+import io.fabric8.kubernetes.client.dsl.MixedOperation;
+import io.fabric8.kubernetes.client.dsl.Resource;
+import io.fabric8.kubernetes.client.dsl.base.PatchContext;
+import io.fabric8.kubernetes.client.dsl.base.PatchType;
 import io.fabric8.kubernetes.client.dsl.base.ResourceDefinitionContext;
 import io.fabric8.kubernetes.client.utils.KubernetesSerialization;
 import org.junit.jupiter.api.AfterEach;
@@ -46,14 +40,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -64,11 +56,31 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <p>The API server runs Kubernetes 1.29, the minimum version FIP-41 proposes, so the CEL functions
  * the rules use, such as {@code isQuantity()}, are known to exist there.
+ *
+ * <p>Each test starts from {@code flusscluster-minimal.yaml} and changes its spec with a YAML merge
+ * patch, so a test shows only the fields it's about.
  */
 @EnableKubeAPIServer(kubeAPIVersion = "1.29.0")
 class FlussClusterValidationTest {
 
     private static final String NAMESPACE = "default";
+
+    private static final String MINIMAL_EXAMPLE = "flusscluster-minimal.yaml";
+
+    private static final String REQUESTS_OVER_LIMITS =
+            "resources.requests can't exceed resources.limits";
+
+    private static final String CLAIM_SETTINGS_REQUIRED =
+            "persistence.storageClassName and persistence.size are required when persistence is"
+                    + " enabled";
+
+    private static final String SIZE_NOT_POSITIVE =
+            "persistence.size must be a positive Kubernetes quantity";
+
+    private static final String TIMEOUT_TOO_SHORT = "must be a duration of at least 1s";
+
+    private static final String STORAGE_CLASS_FIXED =
+            "persistence.storageClassName can't change after creation";
 
     private static final KubernetesSerialization SERIALIZATION = new KubernetesSerialization();
 
@@ -79,7 +91,7 @@ class FlussClusterValidationTest {
 
     @BeforeAll
     static void installCrd() {
-        var crd = CrdTest.generatedCrd();
+        CustomResourceDefinition crd = CrdTest.generatedCrd();
         // A CRD that the API server rejects fails here, for example a rule on an object with
         // default: {} that reads a child field without has().
         client.resource(crd).serverSideApply();
@@ -97,52 +109,38 @@ class FlussClusterValidationTest {
 
     @Test
     void fillsInDefaults() {
-        // Starts from a spec without the parent objects, unlike minimal(), so the defaults of the
-        // parents, such as coordinator: {}, are tested along with the defaults of their fields.
-        createRaw("defaults", "{}");
-        var spec =
-                client.resources(FlussCluster.class)
-                        .inNamespace(NAMESPACE)
-                        .withName("defaults")
-                        .get()
-                        .getSpec();
+        // The minimal example sets only the image and the claim settings, so the API server fills
+        // in everything else, including parent objects such as coordinator: {}.
+        FlussClusterSpec spec = create("defaults").getSpec();
 
-        assertThat(spec.getCoordinator().getReplicas()).isEqualTo(1);
-        assertThat(spec.getCoordinator().getPodDisruptionBudget().getEnabled()).isFalse();
-        assertThat(spec.getTabletServer().getReplicas()).isEqualTo(3);
-        assertThat(spec.getTabletServer().getStorage().getDataDir()).isEqualTo("/var/fluss/data");
-        assertThat(spec.getTabletServer().getStorage().getPersistence().getEnabled()).isTrue();
-        assertThat(spec.getTabletServer().getPodDisruptionBudget().getEnabled()).isTrue();
-        assertThat(spec.getTabletServer().getPodDisruptionBudget().getMaxUnavailable()).isZero();
-        assertThat(spec.getListeners().getInternal().getName()).isEqualTo("FLUSS");
-        assertThat(spec.getListeners().getInternal().getPort()).isEqualTo(9123);
-        assertThat(spec.getListeners().getClient().getName()).isEqualTo("CLIENT");
-        assertThat(spec.getListeners().getClient().getPort()).isEqualTo(9124);
-        assertThat(spec.getListeners().getClient().getServiceType())
-                .isEqualTo(ServiceType.ClusterIP);
-        assertThat(spec.getRollingUpgrade().getControlledShutdownTimeout()).isEqualTo("5m");
+        assertThat(spec.coordinator().replicas()).isEqualTo(1);
+        assertThat(spec.coordinator().podDisruptionBudget().enabled()).isFalse();
+        assertThat(spec.tabletServer().replicas()).isEqualTo(3);
+        assertThat(spec.tabletServer().storage().dataDir()).isEqualTo("/var/fluss/data");
+        assertThat(spec.tabletServer().storage().persistence().enabled()).isTrue();
+        assertThat(spec.tabletServer().podDisruptionBudget().enabled()).isTrue();
+        assertThat(spec.tabletServer().podDisruptionBudget().maxUnavailable()).isZero();
+        assertThat(spec.listeners().internal().name()).isEqualTo("FLUSS");
+        assertThat(spec.listeners().internal().port()).isEqualTo(9123);
+        assertThat(spec.listeners().client().name()).isEqualTo("CLIENT");
+        assertThat(spec.listeners().client().port()).isEqualTo(9124);
+        assertThat(spec.listeners().client().serviceType()).isEqualTo(ServiceType.ClusterIP);
+        assertThat(spec.rollingUpgrade().controlledShutdownTimeout()).isEqualTo("5m");
     }
 
     @Test
     void enablesACoordinatorBudgetThatOnlySetsMaxUnavailable() {
         // The coordinator's budget defaults to {enabled: false} as a whole. Once a user writes the
         // object, the field defaults apply, so setting only maxUnavailable turns the budget on.
-        createRaw(
-                "coordinator-pdb",
-                """
-                coordinator:
-                  podDisruptionBudget:
-                    maxUnavailable: 1
-                """);
+        FlussCluster cluster =
+                create(
+                        "coordinator-pdb",
+                        """
+                        coordinator:
+                          podDisruptionBudget: {maxUnavailable: 1}
+                        """);
 
-        var created =
-                client.resources(FlussCluster.class)
-                        .inNamespace(NAMESPACE)
-                        .withName("coordinator-pdb")
-                        .get();
-
-        assertThat(created.getSpec().getCoordinator().getPodDisruptionBudget().getEnabled())
-                .isTrue();
+        assertThat(cluster.getSpec().coordinator().podDisruptionBudget().enabled()).isTrue();
     }
 
     /**
@@ -152,24 +150,22 @@ class FlussClusterValidationTest {
      * server ignores it on create.
      */
     @ParameterizedTest
-    @ValueSource(strings = {"flusscluster-minimal.yaml", "flusscluster-full.yaml"})
+    @ValueSource(strings = {MINIMAL_EXAMPLE, "flusscluster-full.yaml"})
     void storesTheExamplesWithoutDroppingFields(String file) {
-        var yaml = FlussClusterSerializationTest.read(file);
-        var original = YAML.readTree(yaml);
-        var resource = SERIALIZATION.unmarshal(yaml, GenericKubernetesResource.class);
+        String yaml = FlussClusterSerializationTest.read(file);
+        JsonNode original = YAML.readTree(yaml);
+        GenericKubernetesResource resource =
+                SERIALIZATION.unmarshal(yaml, GenericKubernetesResource.class);
         resource.getMetadata().setNamespace(NAMESPACE);
-        var resources =
-                client.genericKubernetesResources(
-                        ResourceDefinitionContext.fromResourceType(FlussCluster.class));
 
-        var stored = resources.resource(resource).create();
+        GenericKubernetesResource stored = genericClusters().resource(resource).create();
         if (original.has("status")) {
             stored.setAdditionalProperty(
                     "status", resource.getAdditionalProperties().get("status"));
-            stored = resources.resource(stored).updateStatus();
+            stored = genericClusters().resource(stored).updateStatus();
         }
 
-        var storedTree = YAML.readTree(SERIALIZATION.asYaml(stored));
+        JsonNode storedTree = YAML.readTree(SERIALIZATION.asYaml(stored));
         // The stored object has the defaults filled in, so it may have more fields, never fewer.
         assertContains(original.get("spec"), storedTree.get("spec"), "spec");
         if (original.has("status")) {
@@ -177,38 +173,18 @@ class FlussClusterValidationTest {
         }
     }
 
-    private static void assertContains(JsonNode expected, JsonNode actual, String path) {
-        assertThat(actual).as("%s is missing", path).isNotNull();
-        if (expected.isObject()) {
-            for (var field : expected.properties()) {
-                assertContains(
-                        field.getValue(), actual.get(field.getKey()), path + "." + field.getKey());
-            }
-        } else if (expected.isArray()) {
-            assertThat(actual.size()).as("%s size", path).isEqualTo(expected.size());
-            for (int i = 0; i < expected.size(); i++) {
-                assertContains(expected.get(i), actual.get(i), path + "[" + i + "]");
-            }
-        } else {
-            assertThat(actual.asString()).as(path).isEqualTo(expected.asString());
-        }
-    }
-
     @Test
     void persistenceOffNeedsNoClaimSettings() {
-        var cluster = minimal("no-persistence");
-        var persistence = persistence(cluster);
-        persistence.setEnabled(false);
-        persistence.setStorageClassName(null);
-        persistence.setSize(null);
+        FlussCluster cluster =
+                create(
+                        "no-persistence",
+                        persistencePatch("enabled: false, storageClassName: null, size: null"));
 
-        assertThat(create(cluster).getSpec().getTabletServer().getStorage().getPersistence())
-                .extracting(PersistenceSpec::getEnabled)
-                .isEqualTo(false);
+        assertThat(persistence(cluster).enabled()).isFalse();
     }
 
-    /** A spec change that the API server must reject with {@code message}. */
-    record InvalidSpec(String name, Consumer<FlussClusterSpec> change, String message) {
+    /** A spec patch that the API server must reject with {@code message}. */
+    record InvalidSpec(String name, String patch, String message) {
         @Override
         public String toString() {
             return name;
@@ -218,23 +194,13 @@ class FlussClusterValidationTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidSpecs")
     void rejectsInvalidSpec(InvalidSpec invalid) {
-        var cluster = minimal("invalid");
-        invalid.change().accept(cluster.getSpec());
-
-        assertThatThrownBy(() -> create(cluster))
+        assertThatThrownBy(() -> create("invalid", invalid.patch()))
                 .isInstanceOf(KubernetesClientException.class)
                 .hasMessageContaining(invalid.message());
     }
 
     static Stream<InvalidSpec> invalidSpecs() {
-        var requests = "resources.requests can't exceed resources.limits";
-        var claimSettings =
-                "persistence.storageClassName and persistence.size are required when persistence"
-                        + " is enabled";
-        var listenerName = "should match '^[A-Za-z][A-Za-z0-9_]*$'";
-        var size = "persistence.size must be a positive Kubernetes quantity";
-        var timeout = "must be a duration of at least 1s";
-        var operatorKeys =
+        Stream<InvalidSpec> operatorKeys =
                 Stream.of(
                                 "bind.listeners",
                                 "advertised.listeners",
@@ -250,111 +216,121 @@ class FlussClusterValidationTest {
                                 key ->
                                         new InvalidSpec(
                                                 key,
-                                                s -> s.setConfigurationOverrides(Map.of(key, "x")),
+                                                "configurationOverrides: {%s: x}".formatted(key),
                                                 "keys that the operator sets, such as " + key));
-        return Stream.concat(
-                operatorKeys,
+        Stream<InvalidSpec> others =
                 Stream.of(
                         new InvalidSpec(
                                 "same listener names",
-                                s -> s.getListeners().getClient().setName("FLUSS"),
+                                """
+                                listeners:
+                                  client: {name: FLUSS}
+                                """,
                                 "listeners.internal.name and listeners.client.name must differ"),
                         new InvalidSpec(
                                 "listener name with separators",
-                                s -> s.getListeners().getClient().setName("A:B,C"),
-                                listenerName),
+                                """
+                                listeners:
+                                  client: {name: "A:B,C"}
+                                """,
+                                "should match '^[A-Za-z][A-Za-z0-9_]*$'"),
                         new InvalidSpec(
                                 "same listener ports",
-                                s -> s.getListeners().getClient().setPort(9123),
+                                """
+                                listeners:
+                                  client: {port: 9123}
+                                """,
                                 "listeners.internal.port and listeners.client.port must differ"),
                         new InvalidSpec(
                                 "coordinator cpu requests over limits",
-                                s -> s.getCoordinator().setResources(resources("cpu", "2", "1")),
-                                requests),
+                                """
+                                coordinator:
+                                  resources: {requests: {cpu: "2"}, limits: {cpu: "1"}}
+                                """,
+                                REQUESTS_OVER_LIMITS),
                         new InvalidSpec(
                                 "tablet server memory requests over limits",
-                                s ->
-                                        s.getTabletServer()
-                                                .setResources(resources("memory", "8Gi", "4Gi")),
-                                requests),
+                                """
+                                tabletServer:
+                                  resources: {requests: {memory: 8Gi}, limits: {memory: 4Gi}}
+                                """,
+                                REQUESTS_OVER_LIMITS),
                         new InvalidSpec(
                                 "ephemeral-storage requests over limits",
-                                s ->
-                                        s.getTabletServer()
-                                                .setResources(
-                                                        resources(
-                                                                "ephemeral-storage", "2Gi", "1Gi")),
-                                requests),
+                                """
+                                tabletServer:
+                                  resources:
+                                    requests: {ephemeral-storage: 2Gi}
+                                    limits: {ephemeral-storage: 1Gi}
+                                """,
+                                REQUESTS_OVER_LIMITS),
                         new InvalidSpec(
                                 "relative data directory",
-                                s -> s.getTabletServer().getStorage().setDataDir("data"),
+                                """
+                                tabletServer:
+                                  storage: {dataDir: data}
+                                """,
                                 "should match '^/.+'"),
                         new InvalidSpec(
                                 "root data directory",
-                                s -> s.getTabletServer().getStorage().setDataDir("/"),
+                                """
+                                tabletServer:
+                                  storage: {dataDir: /}
+                                """,
                                 "should match '^/.+'"),
                         new InvalidSpec(
                                 "persistence without size",
-                                s -> persistence(s).setSize(null),
-                                claimSettings),
+                                persistencePatch("size: null"),
+                                CLAIM_SETTINGS_REQUIRED),
                         new InvalidSpec(
                                 "persistence without storage class",
-                                s -> persistence(s).setStorageClassName(null),
-                                claimSettings),
+                                persistencePatch("storageClassName: null"),
+                                CLAIM_SETTINGS_REQUIRED),
                         new InvalidSpec(
-                                "size not a quantity", s -> persistence(s).setSize("banana"), size),
-                        new InvalidSpec("zero size", s -> persistence(s).setSize("0"), size),
-                        new InvalidSpec("negative size", s -> persistence(s).setSize("-1Gi"), size),
+                                "size not a quantity",
+                                persistencePatch("size: banana"),
+                                SIZE_NOT_POSITIVE),
+                        new InvalidSpec(
+                                "zero size", persistencePatch("size: \"0\""), SIZE_NOT_POSITIVE),
+                        new InvalidSpec(
+                                "negative size", persistencePatch("size: -1Gi"), SIZE_NOT_POSITIVE),
                         new InvalidSpec(
                                 "timeout not a duration",
-                                s ->
-                                        s.getRollingUpgrade()
-                                                .setControlledShutdownTimeout("5 minutes"),
-                                timeout),
+                                "rollingUpgrade: {controlledShutdownTimeout: 5 minutes}",
+                                TIMEOUT_TOO_SHORT),
                         new InvalidSpec(
                                 "zero timeout",
-                                s -> s.getRollingUpgrade().setControlledShutdownTimeout("0s"),
-                                timeout),
+                                "rollingUpgrade: {controlledShutdownTimeout: 0s}",
+                                TIMEOUT_TOO_SHORT),
                         new InvalidSpec(
                                 "sub-second timeout",
-                                s -> s.getRollingUpgrade().setControlledShutdownTimeout("500ms"),
-                                timeout)));
+                                "rollingUpgrade: {controlledShutdownTimeout: 500ms}",
+                                TIMEOUT_TOO_SHORT));
+        return Stream.concat(operatorKeys, others);
     }
 
     @Test
     void acceptsResourcesWithoutAPairToCompare() {
         // The rule compares a resource only when both requests and limits set it.
-        var requestsOnly = minimal("requests-only");
-        requestsOnly
-                .getSpec()
-                .getCoordinator()
-                .setResources(
-                        new ResourceRequirementsBuilder()
-                                .addToRequests("cpu", new Quantity("2"))
-                                .build());
-        create(requestsOnly);
-
-        var limitsOnly = minimal("limits-only");
-        limitsOnly
-                .getSpec()
-                .getCoordinator()
-                .setResources(
-                        new ResourceRequirementsBuilder()
-                                .addToLimits("cpu", new Quantity("1"))
-                                .build());
-        create(limitsOnly);
-
+        create(
+                "requests-only",
+                """
+                coordinator:
+                  resources: {requests: {cpu: "2"}}
+                """);
+        create(
+                "limits-only",
+                """
+                coordinator:
+                  resources: {limits: {cpu: "1"}}
+                """);
         // A large cpu request with only a memory limit has nothing to compare against.
-        var differentResources = minimal("different-resources");
-        differentResources
-                .getSpec()
-                .getCoordinator()
-                .setResources(
-                        new ResourceRequirementsBuilder()
-                                .addToRequests("cpu", new Quantity("64"))
-                                .addToLimits("memory", new Quantity("1Gi"))
-                                .build());
-        create(differentResources);
+        create(
+                "different-resources",
+                """
+                coordinator:
+                  resources: {requests: {cpu: "64"}, limits: {memory: 1Gi}}
+                """);
     }
 
     @Test
@@ -362,17 +338,15 @@ class FlussClusterValidationTest {
         // Quantities are int-or-string. The rule must handle both, such as cpu: 4 against "2".
         assertThatThrownBy(
                         () ->
-                                createRaw(
+                                create(
                                         "int-over",
                                         """
                                         coordinator:
-                                          resources:
-                                            requests: {cpu: 4}
-                                            limits: {cpu: "2"}
+                                          resources: {requests: {cpu: 4}, limits: {cpu: "2"}}
                                         """))
-                .hasMessageContaining("resources.requests can't exceed resources.limits");
+                .hasMessageContaining(REQUESTS_OVER_LIMITS);
 
-        createRaw(
+        create(
                 "int-within",
                 """
                 coordinator:
@@ -384,147 +358,157 @@ class FlussClusterValidationTest {
 
     @Test
     void sizeCantChange() {
-        var message = "persistence.size can't change after creation";
-        var created = create(minimal("size"));
+        String message = "persistence.size can't change after creation";
+        create("size");
 
-        persistence(created).setSize("1Ti");
-        assertThatThrownBy(() -> update(created)).hasMessageContaining(message);
-
-        persistence(created).setSize(null);
-        assertThatThrownBy(() -> update(created)).hasMessageContaining(message);
+        assertThatThrownBy(() -> update("size", persistencePatch("size: 1Ti")))
+                .hasMessageContaining(message);
+        assertThatThrownBy(() -> update("size", persistencePatch("size: null")))
+                .hasMessageContaining(message);
     }
 
     @Test
     void storageClassNameCantChange() {
-        var message = "persistence.storageClassName can't change after creation";
+        create("unset-class", persistencePatch("enabled: false, storageClassName: null"));
+        assertThatThrownBy(
+                        () -> update("unset-class", persistencePatch("storageClassName: fast-ssd")))
+                .hasMessageContaining(STORAGE_CLASS_FIXED);
 
-        var unset = minimal("unset-class");
-        persistence(unset).setEnabled(false);
-        persistence(unset).setStorageClassName(null);
-        var createdUnset = create(unset);
-        persistence(createdUnset).setStorageClassName("fast-ssd");
-        assertThatThrownBy(() -> update(createdUnset)).hasMessageContaining(message);
-
-        var created = create(minimal("set-class"));
-
-        persistence(created).setStorageClassName("slow-hdd");
-        assertThatThrownBy(() -> update(created)).hasMessageContaining(message);
-
-        persistence(created).setStorageClassName(null);
-        assertThatThrownBy(() -> update(created)).hasMessageContaining(message);
+        create("set-class");
+        assertThatThrownBy(
+                        () -> update("set-class", persistencePatch("storageClassName: slow-hdd")))
+                .hasMessageContaining(STORAGE_CLASS_FIXED);
+        assertThatThrownBy(() -> update("set-class", persistencePatch("storageClassName: null")))
+                .hasMessageContaining(STORAGE_CLASS_FIXED);
     }
 
     @Test
     void acceptsAnEmptyStorageClassName() {
         // In Kubernetes, "" turns off dynamic provisioning, so claims bind only to pre-provisioned
         // volumes without a class. It's an explicit choice, unlike leaving the field out.
-        var cluster = minimal("empty-class");
-        persistence(cluster).setStorageClassName("");
-        var created = create(cluster);
-        assertThat(persistence(created).getStorageClassName()).isEmpty();
+        FlussCluster cluster = create("empty-class", persistencePatch("storageClassName: \"\""));
+        assertThat(persistence(cluster).storageClassName()).isEmpty();
 
-        persistence(created).setStorageClassName("standard");
-        assertThatThrownBy(() -> update(created))
-                .hasMessageContaining("persistence.storageClassName can't change after creation");
+        assertThatThrownBy(
+                        () -> update("empty-class", persistencePatch("storageClassName: standard")))
+                .hasMessageContaining(STORAGE_CLASS_FIXED);
     }
 
     @Test
     void persistenceCantBeSwitched() {
-        var created = create(minimal("switch"));
+        create("switch");
 
-        persistence(created).setEnabled(false);
-
-        assertThatThrownBy(() -> update(created))
+        assertThatThrownBy(() -> update("switch", persistencePatch("enabled: false")))
                 .hasMessageContaining("persistence.enabled can't change after creation");
     }
 
     @Test
     void acceptsUpdatesThatChangeNothingImmutable() {
-        var created = create(minimal("update"));
+        create("update");
 
-        created.getSpec().getCoordinator().setReplicas(3);
-        created.getSpec().getTabletServer().setReplicas(5);
-        created.getSpec().setImagePullPolicy(ImagePullPolicy.Always);
+        FlussClusterSpec updated =
+                update(
+                                "update",
+                                """
+                                imagePullPolicy: Always
+                                coordinator: {replicas: 3}
+                                tabletServer: {replicas: 5}
+                                """)
+                        .getSpec();
 
-        var updated = update(created).getSpec();
-        assertThat(updated.getCoordinator().getReplicas()).isEqualTo(3);
-        assertThat(updated.getTabletServer().getReplicas()).isEqualTo(5);
+        assertThat(updated.imagePullPolicy()).isEqualTo(ImagePullPolicy.Always);
+        assertThat(updated.coordinator().replicas()).isEqualTo(3);
+        assertThat(updated.tabletServer().replicas()).isEqualTo(5);
+    }
+
+    private static FlussCluster create(String name) {
+        return create(name, "{}");
     }
 
     /**
-     * The smallest valid cluster: an image, and the claim settings that persistence requires. It
-     * builds the whole spec tree with empty objects, which the API server fills in from the CRD
-     * defaults, so tests can change any field without creating its parents first.
+     * Creates the minimal example as {@code name}, with {@code specPatch} merged into its spec. The
+     * patch is YAML with JSON merge patch semantics (RFC 7386): objects merge, and null removes a
+     * field. The cluster is sent as a generic resource, so values reach the API server as written,
+     * such as cpu: 4 as an integer.
      */
-    private static FlussCluster minimal(String name) {
-        var persistence = new PersistenceSpec();
-        persistence.setStorageClassName("standard");
-        persistence.setSize("10Gi");
-        var storage = new StorageSpec();
-        storage.setPersistence(persistence);
-        var tabletServer = new TabletServerSpec();
-        tabletServer.setStorage(storage);
-        var listeners = new ListenersSpec();
-        listeners.setInternal(new InternalListenerSpec());
-        listeners.setClient(new ClientListenerSpec());
+    private static FlussCluster create(String name, String specPatch) {
+        ObjectNode cluster =
+                (ObjectNode) YAML.readTree(FlussClusterSerializationTest.read(MINIMAL_EXAMPLE));
+        ((ObjectNode) cluster.get("metadata")).put("name", name).put("namespace", NAMESPACE);
+        merge((ObjectNode) cluster.get("spec"), YAML.readTree(specPatch));
 
-        var spec = new FlussClusterSpec();
-        spec.setImage("apache/fluss:1.0.0");
-        spec.setCoordinator(new CoordinatorServerSpec());
-        spec.setTabletServer(tabletServer);
-        spec.setListeners(listeners);
-        spec.setRollingUpgrade(new RollingUpgradeSpec());
+        GenericKubernetesResource created =
+                genericClusters()
+                        .resource(
+                                SERIALIZATION.unmarshal(
+                                        cluster.toString(), GenericKubernetesResource.class))
+                        .create();
+        return SERIALIZATION.convertValue(created, FlussCluster.class);
+    }
 
-        var cluster = new FlussCluster();
-        cluster.setMetadata(
-                new ObjectMetaBuilder().withName(name).withNamespace(NAMESPACE).build());
-        cluster.setSpec(spec);
-        return cluster;
+    /** Applies {@code specPatch} to the stored cluster as a JSON merge patch. */
+    private static FlussCluster update(String name, String specPatch) {
+        ObjectNode patch = YAML.createObjectNode();
+        patch.set("spec", YAML.readTree(specPatch));
+        return client.resources(FlussCluster.class)
+                .inNamespace(NAMESPACE)
+                .withName(name)
+                .patch(PatchContext.of(PatchType.JSON_MERGE), patch.toString());
+    }
+
+    /** Merges {@code patch} into {@code target} the way a JSON merge patch does. */
+    private static void merge(ObjectNode target, JsonNode patch) {
+        for (Map.Entry<String, JsonNode> field : patch.properties()) {
+            String key = field.getKey();
+            JsonNode value = field.getValue();
+            if (value.isNull()) {
+                target.remove(key);
+            } else if (value.isObject() && target.get(key) instanceof ObjectNode existing) {
+                merge(existing, value);
+            } else {
+                target.set(key, value);
+            }
+        }
+    }
+
+    /** A spec patch that sets {@code fields}, in YAML flow style, of the TabletServer claims. */
+    private static String persistencePatch(String fields) {
+        return """
+                tabletServer:
+                  storage:
+                    persistence: {%s}
+                """
+                .formatted(fields);
     }
 
     private static PersistenceSpec persistence(FlussCluster cluster) {
-        return persistence(cluster.getSpec());
+        return cluster.getSpec().tabletServer().storage().persistence();
     }
 
-    private static PersistenceSpec persistence(FlussClusterSpec spec) {
-        return spec.getTabletServer().getStorage().getPersistence();
+    private static MixedOperation<
+                    GenericKubernetesResource,
+                    GenericKubernetesResourceList,
+                    Resource<GenericKubernetesResource>>
+            genericClusters() {
+        return client.genericKubernetesResources(
+                ResourceDefinitionContext.fromResourceType(FlussCluster.class));
     }
 
-    private static FlussCluster create(FlussCluster cluster) {
-        return client.resource(cluster).create();
-    }
-
-    private static FlussCluster update(FlussCluster cluster) {
-        return client.resource(cluster).update();
-    }
-
-    /**
-     * Creates a cluster from a YAML spec, to send values the Java types can't hold. Adds the image,
-     * and the claim settings unless the spec has its own {@code tabletServer}.
-     */
-    private static void createRaw(String name, String specYaml) {
-        Map<String, Object> spec =
-                new HashMap<>(
-                        YAML.readValue(specYaml, new TypeReference<Map<String, Object>>() {}));
-        spec.put("image", "apache/fluss:1.0.0");
-        spec.putIfAbsent(
-                "tabletServer",
-                Map.of(
-                        "storage",
-                        Map.of(
-                                "persistence",
-                                Map.of("storageClassName", "standard", "size", "10Gi"))));
-
-        var resource = new GenericKubernetesResource();
-        resource.setApiVersion(FlussCluster.GROUP + "/" + FlussCluster.VERSION);
-        resource.setKind("FlussCluster");
-        resource.setMetadata(
-                new ObjectMetaBuilder().withName(name).withNamespace(NAMESPACE).build());
-        resource.setAdditionalProperty("spec", spec);
-        client.genericKubernetesResources(
-                        ResourceDefinitionContext.fromResourceType(FlussCluster.class))
-                .resource(resource)
-                .create();
+    private static void assertContains(JsonNode expected, JsonNode actual, String path) {
+        assertThat(actual).as("%s is missing", path).isNotNull();
+        if (expected.isObject()) {
+            for (Map.Entry<String, JsonNode> field : expected.properties()) {
+                assertContains(
+                        field.getValue(), actual.get(field.getKey()), path + "." + field.getKey());
+            }
+        } else if (expected.isArray()) {
+            assertThat(actual.size()).as("%s size", path).isEqualTo(expected.size());
+            for (int i = 0; i < expected.size(); i++) {
+                assertContains(expected.get(i), actual.get(i), path + "[" + i + "]");
+            }
+        } else {
+            assertThat(actual.asString()).as(path).isEqualTo(expected.asString());
+        }
     }
 
     private static boolean isEstablished(CustomResourceDefinition crd) {
@@ -535,12 +519,5 @@ class FlussClusterValidationTest {
                                 c ->
                                         "Established".equals(c.getType())
                                                 && "True".equals(c.getStatus()));
-    }
-
-    private static ResourceRequirements resources(String resource, String request, String limit) {
-        var resources = new ResourceRequirements();
-        resources.setRequests(Map.of(resource, new Quantity(request)));
-        resources.setLimits(Map.of(resource, new Quantity(limit)));
-        return resources;
     }
 }

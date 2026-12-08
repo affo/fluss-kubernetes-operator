@@ -17,43 +17,31 @@
 
 package org.apache.fluss.kubernetes.operator.api.status;
 
-import com.fasterxml.jackson.annotation.JsonPropertyDescription;
-
 import java.util.List;
 
-/** The observed state that the CoordinatorServers and the TabletServers share. */
-public abstract class ComponentStatus {
+/**
+ * The observed state that the CoordinatorServers and the TabletServers share.
+ *
+ * <p>The descriptions sit on the record components of each implementation. The constants below keep
+ * them in one place.
+ */
+public interface ComponentStatus {
 
-    @JsonPropertyDescription("Number of ready pods of this component.")
-    private Integer ready;
+    /** Description of {@link #ready()}. */
+    String READY_DESCRIPTION = "Number of ready pods of this component.";
 
-    @JsonPropertyDescription("Number of pods of this component that the spec asks for.")
-    private Integer desired;
+    /** Description of {@link #desired()}. */
+    String DESIRED_DESCRIPTION = "Number of pods of this component that the spec asks for.";
 
-    @JsonPropertyDescription("State of each pod of this component.")
-    private List<ServerPodStatus> pods;
+    /** Description of {@link #pods()}. */
+    String PODS_DESCRIPTION = "State of each pod of this component.";
 
-    public Integer getReady() {
-        return ready;
-    }
+    /** Number of ready pods of this component. */
+    Integer ready();
 
-    public void setReady(Integer ready) {
-        this.ready = ready;
-    }
+    /** Number of pods of this component that the spec asks for. */
+    Integer desired();
 
-    public Integer getDesired() {
-        return desired;
-    }
-
-    public void setDesired(Integer desired) {
-        this.desired = desired;
-    }
-
-    public List<ServerPodStatus> getPods() {
-        return pods;
-    }
-
-    public void setPods(List<ServerPodStatus> pods) {
-        this.pods = pods;
-    }
+    /** State of each pod of this component. */
+    List<ServerPodStatus> pods();
 }

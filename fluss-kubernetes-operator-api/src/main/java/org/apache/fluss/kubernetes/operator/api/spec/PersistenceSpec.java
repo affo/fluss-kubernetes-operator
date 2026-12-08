@@ -35,70 +35,54 @@ import io.fabric8.generator.annotation.ValidationRule;
  */
 @ValidationRule(
         value =
-                "!has(self.enabled) || !self.enabled"
-                        + " || (has(self.storageClassName) && has(self.size))",
+                """
+                !has(self.enabled) || !self.enabled
+                || (has(self.storageClassName) && has(self.size))""",
         message =
                 "persistence.storageClassName and persistence.size are required when persistence"
                         + " is enabled")
 @ValidationRule(
         value =
-                "has(self.enabled) == has(oldSelf.enabled)"
-                        + " && (!has(self.enabled) || self.enabled == oldSelf.enabled)",
+                """
+                has(self.enabled) == has(oldSelf.enabled)
+                && (!has(self.enabled) || self.enabled == oldSelf.enabled)""",
         message = "persistence.enabled can't change after creation")
 @ValidationRule(
         value =
-                "has(self.storageClassName) == has(oldSelf.storageClassName)"
-                        + " && (!has(self.storageClassName)"
-                        + " || self.storageClassName == oldSelf.storageClassName)",
+                """
+                has(self.storageClassName) == has(oldSelf.storageClassName)
+                && (!has(self.storageClassName)
+                    || self.storageClassName == oldSelf.storageClassName)""",
         message = "persistence.storageClassName can't change after creation")
 @ValidationRule(
         value =
-                "has(self.size) == has(oldSelf.size) && (!has(self.size) || self.size == oldSelf.size)",
+                """
+                has(self.size) == has(oldSelf.size)
+                && (!has(self.size) || self.size == oldSelf.size)""",
         message = "persistence.size can't change after creation")
-public class PersistenceSpec {
-
-    @Default("true")
-    @JsonPropertyDescription(
-            "Whether each TabletServer stores its data on a PersistentVolumeClaim. When it's"
-                    + " false, the data is on an emptyDir volume and is lost when the pod is"
-                    + " deleted. Can't change after creation.")
-    private Boolean enabled;
-
-    @JsonPropertyDescription(
-            "StorageClass of the claims. Required when persistence is enabled. Set it to \"\" to"
-                    + " bind only to pre-provisioned PersistentVolumes that have no StorageClass."
-                    + " Can't change after creation.")
-    private String storageClassName;
-
-    @JsonPropertyDescription(
-            "Size of each claim, as a Kubernetes quantity such as 500Gi. Required when"
-                    + " persistence is enabled. Can't change after creation.")
-    @ValidationRule(
-            value = "isQuantity(self) && quantity(self).isGreaterThan(quantity('0'))",
-            message = "persistence.size must be a positive Kubernetes quantity, such as 500Gi")
-    private String size;
-
-    public Boolean getEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(Boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public String getStorageClassName() {
-        return storageClassName;
-    }
-
-    public void setStorageClassName(String storageClassName) {
-        this.storageClassName = storageClassName;
-    }
-
-    public String getSize() {
-        return size;
-    }
-
-    public void setSize(String size) {
-        this.size = size;
-    }
-}
+@ValidationRule(
+        value =
+                """
+                !has(self.size)
+                || (isQuantity(self.size) && quantity(self.size).isGreaterThan(quantity('0')))""",
+        message = "persistence.size must be a positive Kubernetes quantity, such as 500Gi",
+        fieldPath = ".size")
+public record PersistenceSpec(
+        @Default("true")
+                @JsonPropertyDescription(
+                        """
+                        Whether each TabletServer stores its data on a PersistentVolumeClaim. When \
+                        it's false, the data is on an emptyDir volume and is lost when the pod is \
+                        deleted. Can't change after creation.""")
+                Boolean enabled,
+        @JsonPropertyDescription(
+                        """
+                        StorageClass of the claims. Required when persistence is enabled. Set it \
+                        to "" to bind only to pre-provisioned PersistentVolumes that have no \
+                        StorageClass. Can't change after creation.""")
+                String storageClassName,
+        @JsonPropertyDescription(
+                        """
+                        Size of each claim, as a Kubernetes quantity such as 500Gi. Required when \
+                        persistence is enabled. Can't change after creation.""")
+                String size) {}

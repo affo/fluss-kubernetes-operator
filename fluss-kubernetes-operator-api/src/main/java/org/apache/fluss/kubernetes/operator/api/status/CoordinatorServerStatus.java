@@ -19,19 +19,15 @@ package org.apache.fluss.kubernetes.operator.api.status;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 
+import java.util.List;
+
 /** The observed state of the CoordinatorServers. */
-public class CoordinatorServerStatus extends ComponentStatus {
-
-    @JsonPropertyDescription(
-            "Name of the pod that runs the leader CoordinatorServer. The other pods are"
-                    + " standbys.")
-    private String activePod;
-
-    public String getActivePod() {
-        return activePod;
-    }
-
-    public void setActivePod(String activePod) {
-        this.activePod = activePod;
-    }
-}
+public record CoordinatorServerStatus(
+        @JsonPropertyDescription(ComponentStatus.READY_DESCRIPTION) Integer ready,
+        @JsonPropertyDescription(ComponentStatus.DESIRED_DESCRIPTION) Integer desired,
+        @JsonPropertyDescription(ComponentStatus.PODS_DESCRIPTION) List<ServerPodStatus> pods,
+        @JsonPropertyDescription(
+                        "Name of the pod that runs the leader CoordinatorServer. The other pods"
+                                + " are standbys.")
+                String activePod)
+        implements ComponentStatus {}

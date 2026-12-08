@@ -24,34 +24,17 @@ import io.fabric8.generator.annotation.Min;
 import io.fabric8.generator.annotation.Pattern;
 
 /** The listener the Fluss servers use to talk to each other. */
-public class InternalListenerSpec {
-
-    @Default("FLUSS")
-    @Pattern("^[A-Za-z][A-Za-z0-9_]*$")
-    @JsonPropertyDescription(
-            "Listener name: a letter followed by letters, digits, or underscores. Must differ"
-                    + " from listeners.client.name.")
-    private String name;
-
-    @Default("9123")
-    @Min(1)
-    @Max(65535)
-    @JsonPropertyDescription("Port the listener binds. Must differ from listeners.client.port.")
-    private Integer port;
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    public Integer getPort() {
-        return port;
-    }
-
-    public void setPort(Integer port) {
-        this.port = port;
-    }
-}
+public record InternalListenerSpec(
+        @Default("FLUSS")
+                @Pattern(ClientListenerSpec.NAME_PATTERN)
+                @JsonPropertyDescription(
+                        """
+                        Listener name: a letter followed by letters, digits, or underscores. Must \
+                        differ from listeners.client.name.""")
+                String name,
+        @Default("9123")
+                @Min(1)
+                @Max(65535)
+                @JsonPropertyDescription(
+                        "Port the listener binds. Must differ from listeners.client.port.")
+                Integer port) {}
