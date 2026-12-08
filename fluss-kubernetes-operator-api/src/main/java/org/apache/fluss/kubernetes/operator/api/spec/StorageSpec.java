@@ -19,12 +19,15 @@ package org.apache.fluss.kubernetes.operator.api.spec;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.fabric8.generator.annotation.Default;
+import io.fabric8.generator.annotation.Pattern;
 
 /** Where a TabletServer stores its data. */
 public class StorageSpec {
 
     @Default("/var/fluss/data")
-    @JsonPropertyDescription("Path of the data directory inside the TabletServer container.")
+    @Pattern("^/.+")
+    @JsonPropertyDescription(
+            "Absolute path of the data directory inside the TabletServer container, other than /.")
     private String dataDir;
 
     @Default("{}")

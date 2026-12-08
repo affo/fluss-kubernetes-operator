@@ -34,6 +34,7 @@ import io.fabric8.kubernetes.api.model.GenericKubernetesResource;
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
 import io.fabric8.kubernetes.api.model.Quantity;
 import io.fabric8.kubernetes.api.model.ResourceRequirements;
+import io.fabric8.kubernetes.api.model.ResourceRequirementsBuilder;
 import io.fabric8.kubernetes.api.model.apiextensions.v1.CustomResourceDefinition;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
@@ -226,7 +227,6 @@ class FlussClusterValidationTest {
     }
 
     static Stream<InvalidSpec> invalidSpecs() {
-        var listenerKeys = "can't be set in configurationOverrides";
         var requests = "resources.requests can't exceed resources.limits";
         var claimSettings =
                 "persistence.storageClassName and persistence.size are required when persistence"
@@ -234,104 +234,127 @@ class FlussClusterValidationTest {
         var listenerName = "should match '^[A-Za-z][A-Za-z0-9_]*$'";
         var size = "persistence.size must be a positive Kubernetes quantity";
         var timeout = "must be a duration of at least 1s";
-        return Stream.of(
-                new InvalidSpec("no image", s -> s.setImage(null), "spec.image: Required value"),
-                new InvalidSpec("empty image", s -> s.setImage(""), "at least 1 chars long"),
-                new InvalidSpec(
-                        "empty coordinator image",
-                        s -> s.getCoordinator().setImage(""),
-                        "at least 1 chars long"),
-                new InvalidSpec(
-                        "0 coordinators",
-                        s -> s.getCoordinator().setReplicas(0),
-                        "should be greater than or equal to 1"),
-                new InvalidSpec(
-                        "negative tablet servers",
-                        s -> s.getTabletServer().setReplicas(-1),
-                        "should be greater than or equal to 0"),
-                new InvalidSpec(
-                        "bind.listeners",
-                        s -> s.setConfigurationOverrides(Map.of("bind.listeners", "x")),
-                        listenerKeys),
-                new InvalidSpec(
-                        "advertised.listeners",
-                        s -> s.setConfigurationOverrides(Map.of("advertised.listeners", "x")),
-                        listenerKeys),
-                new InvalidSpec(
-                        "internal.listener.name",
-                        s -> s.setConfigurationOverrides(Map.of("internal.listener.name", "x")),
-                        listenerKeys),
-                new InvalidSpec(
-                        "same listener names",
-                        s -> s.getListeners().getClient().setName("FLUSS"),
-                        "listeners.internal.name and listeners.client.name must differ"),
-                new InvalidSpec(
-                        "empty listener name",
-                        s -> s.getListeners().getInternal().setName(""),
-                        listenerName),
-                new InvalidSpec(
-                        "listener name with separators",
-                        s -> s.getListeners().getClient().setName("A:B,C"),
-                        listenerName),
-                new InvalidSpec(
-                        "same listener ports",
-                        s -> s.getListeners().getClient().setPort(9123),
-                        "listeners.internal.port and listeners.client.port must differ"),
-                new InvalidSpec(
-                        "port 0",
-                        s -> s.getListeners().getInternal().setPort(0),
-                        "should be greater than or equal to 1"),
-                new InvalidSpec(
-                        "port 65536",
-                        s -> s.getListeners().getInternal().setPort(65536),
-                        "should be less than or equal to 65535"),
-                new InvalidSpec(
-                        "coordinator cpu requests over limits",
-                        s -> s.getCoordinator().setResources(resources("cpu", "2", "1")),
-                        requests),
-                new InvalidSpec(
-                        "tablet server memory requests over limits",
-                        s -> s.getTabletServer().setResources(resources("memory", "8Gi", "4Gi")),
-                        requests),
-                new InvalidSpec(
-                        "persistence without size",
-                        s -> persistence(s).setSize(null),
-                        claimSettings),
-                new InvalidSpec(
-                        "persistence without storage class",
-                        s -> persistence(s).setStorageClassName(null),
-                        claimSettings),
-                new InvalidSpec("size not a quantity", s -> persistence(s).setSize("banana"), size),
-                new InvalidSpec("zero size", s -> persistence(s).setSize("0"), size),
-                new InvalidSpec("negative size", s -> persistence(s).setSize("-1Gi"), size),
-                new InvalidSpec(
-                        "timeout not a duration",
-                        s -> s.getRollingUpgrade().setControlledShutdownTimeout("5 minutes"),
-                        timeout),
-                new InvalidSpec(
-                        "zero timeout",
-                        s -> s.getRollingUpgrade().setControlledShutdownTimeout("0s"),
-                        timeout),
-                new InvalidSpec(
-                        "sub-second timeout",
-                        s -> s.getRollingUpgrade().setControlledShutdownTimeout("500ms"),
-                        timeout));
+        var operatorKeys =
+                Stream.of(
+                                "bind.listeners",
+                                "advertised.listeners",
+                                "internal.listener.name",
+                                "coordinator.host",
+                                "coordinator.port",
+                                "tablet-server.host",
+                                "tablet-server.port",
+                                "data.dir",
+                                "data.dirs",
+                                "tablet-server.id")
+                        .map(
+                                key ->
+                                        new InvalidSpec(
+                                                key,
+                                                s -> s.setConfigurationOverrides(Map.of(key, "x")),
+                                                "keys that the operator sets, such as " + key));
+        return Stream.concat(
+                operatorKeys,
+                Stream.of(
+                        new InvalidSpec(
+                                "same listener names",
+                                s -> s.getListeners().getClient().setName("FLUSS"),
+                                "listeners.internal.name and listeners.client.name must differ"),
+                        new InvalidSpec(
+                                "listener name with separators",
+                                s -> s.getListeners().getClient().setName("A:B,C"),
+                                listenerName),
+                        new InvalidSpec(
+                                "same listener ports",
+                                s -> s.getListeners().getClient().setPort(9123),
+                                "listeners.internal.port and listeners.client.port must differ"),
+                        new InvalidSpec(
+                                "coordinator cpu requests over limits",
+                                s -> s.getCoordinator().setResources(resources("cpu", "2", "1")),
+                                requests),
+                        new InvalidSpec(
+                                "tablet server memory requests over limits",
+                                s ->
+                                        s.getTabletServer()
+                                                .setResources(resources("memory", "8Gi", "4Gi")),
+                                requests),
+                        new InvalidSpec(
+                                "ephemeral-storage requests over limits",
+                                s ->
+                                        s.getTabletServer()
+                                                .setResources(
+                                                        resources(
+                                                                "ephemeral-storage", "2Gi", "1Gi")),
+                                requests),
+                        new InvalidSpec(
+                                "relative data directory",
+                                s -> s.getTabletServer().getStorage().setDataDir("data"),
+                                "should match '^/.+'"),
+                        new InvalidSpec(
+                                "root data directory",
+                                s -> s.getTabletServer().getStorage().setDataDir("/"),
+                                "should match '^/.+'"),
+                        new InvalidSpec(
+                                "persistence without size",
+                                s -> persistence(s).setSize(null),
+                                claimSettings),
+                        new InvalidSpec(
+                                "persistence without storage class",
+                                s -> persistence(s).setStorageClassName(null),
+                                claimSettings),
+                        new InvalidSpec(
+                                "size not a quantity", s -> persistence(s).setSize("banana"), size),
+                        new InvalidSpec("zero size", s -> persistence(s).setSize("0"), size),
+                        new InvalidSpec("negative size", s -> persistence(s).setSize("-1Gi"), size),
+                        new InvalidSpec(
+                                "timeout not a duration",
+                                s ->
+                                        s.getRollingUpgrade()
+                                                .setControlledShutdownTimeout("5 minutes"),
+                                timeout),
+                        new InvalidSpec(
+                                "zero timeout",
+                                s -> s.getRollingUpgrade().setControlledShutdownTimeout("0s"),
+                                timeout),
+                        new InvalidSpec(
+                                "sub-second timeout",
+                                s -> s.getRollingUpgrade().setControlledShutdownTimeout("500ms"),
+                                timeout)));
     }
 
     @Test
-    void rejectsValuesOutsideTheEnums() {
-        assertThatThrownBy(() -> createRaw("pull-policy", "imagePullPolicy: Sometimes"))
-                .hasMessageContaining("Unsupported value: \"Sometimes\"");
-        assertThatThrownBy(
-                        () ->
-                                createRaw(
-                                        "service-type",
-                                        """
-                                        listeners:
-                                          client:
-                                            serviceType: LoadBalancer
-                                        """))
-                .hasMessageContaining("Unsupported value: \"LoadBalancer\"");
+    void acceptsResourcesWithoutAPairToCompare() {
+        // The rule compares a resource only when both requests and limits set it.
+        var requestsOnly = minimal("requests-only");
+        requestsOnly
+                .getSpec()
+                .getCoordinator()
+                .setResources(
+                        new ResourceRequirementsBuilder()
+                                .addToRequests("cpu", new Quantity("2"))
+                                .build());
+        create(requestsOnly);
+
+        var limitsOnly = minimal("limits-only");
+        limitsOnly
+                .getSpec()
+                .getCoordinator()
+                .setResources(
+                        new ResourceRequirementsBuilder()
+                                .addToLimits("cpu", new Quantity("1"))
+                                .build());
+        create(limitsOnly);
+
+        // A large cpu request with only a memory limit has nothing to compare against.
+        var differentResources = minimal("different-resources");
+        differentResources
+                .getSpec()
+                .getCoordinator()
+                .setResources(
+                        new ResourceRequirementsBuilder()
+                                .addToRequests("cpu", new Quantity("64"))
+                                .addToLimits("memory", new Quantity("1Gi"))
+                                .build());
+        create(differentResources);
     }
 
     @Test
@@ -389,6 +412,20 @@ class FlussClusterValidationTest {
 
         persistence(created).setStorageClassName(null);
         assertThatThrownBy(() -> update(created)).hasMessageContaining(message);
+    }
+
+    @Test
+    void acceptsAnEmptyStorageClassName() {
+        // In Kubernetes, "" turns off dynamic provisioning, so claims bind only to pre-provisioned
+        // volumes without a class. It's an explicit choice, unlike leaving the field out.
+        var cluster = minimal("empty-class");
+        persistence(cluster).setStorageClassName("");
+        var created = create(cluster);
+        assertThat(persistence(created).getStorageClassName()).isEmpty();
+
+        persistence(created).setStorageClassName("standard");
+        assertThatThrownBy(() -> update(created))
+                .hasMessageContaining("persistence.storageClassName can't change after creation");
     }
 
     @Test

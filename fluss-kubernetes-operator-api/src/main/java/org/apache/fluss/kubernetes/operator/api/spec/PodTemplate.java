@@ -49,7 +49,9 @@ public class PodTemplate {
     @JsonPropertyDescription("Extra annotations for the pods.")
     private Map<String, String> annotations;
 
-    @JsonPropertyDescription("Extra labels for the pods.")
+    @JsonPropertyDescription(
+            "Extra labels for the pods. If a key is one of the labels the operator uses to"
+                    + " select its pods, the operator's value wins.")
     private Map<String, String> labels;
 
     public Map<String, String> getNodeSelector() {

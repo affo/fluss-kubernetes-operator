@@ -30,6 +30,14 @@ import java.util.Map;
 /** The desired state of a Fluss cluster. */
 public class FlussClusterSpec {
 
+    // The server.yaml keys that the operator sets, quoted and comma-separated, so the CEL rule and
+    // the field description below can both embed them. Annotation values must be compile-time
+    // constants, so this is a String rather than a List rendered with String.join().
+    private static final String OPERATOR_RESERVED_CONFIGURATION_KEYS =
+            "'bind.listeners', 'advertised.listeners', 'internal.listener.name',"
+                    + " 'coordinator.host', 'coordinator.port', 'tablet-server.host',"
+                    + " 'tablet-server.port', 'data.dir', 'data.dirs', 'tablet-server.id'";
+
     @Required
     @Size(min = 1)
     @JsonPropertyDescription(
@@ -47,17 +55,17 @@ public class FlussClusterSpec {
 
     @JsonPropertyDescription(
             "server.yaml entries for all servers, such as zookeeper.address. Any Fluss"
-                    + " server.yaml key is accepted, except bind.listeners, advertised.listeners,"
-                    + " and internal.listener.name, which the operator derives from"
-                    + " spec.listeners. Values are stored in plain text, so don't put credentials"
-                    + " here.")
+                    + " server.yaml key is accepted, except the keys the operator sets: "
+                    + OPERATOR_RESERVED_CONFIGURATION_KEYS
+                    + ". Values are stored in plain text, so don't put credentials here.")
     @ValidationRule(
-            value =
-                    "!('bind.listeners' in self) && !('advertised.listeners' in self)"
-                            + " && !('internal.listener.name' in self)",
-            message =
-                    "bind.listeners, advertised.listeners, and internal.listener.name are derived"
-                            + " from spec.listeners and can't be set in configurationOverrides")
+            value = "[" + OPERATOR_RESERVED_CONFIGURATION_KEYS + "].all(k, !(k in self))",
+            messageExpression =
+                    "\"configurationOverrides can't set keys that the operator sets, such as \" + "
+                            + "["
+                            + OPERATOR_RESERVED_CONFIGURATION_KEYS
+                            + "].filter(k, k in self)[0]",
+            message = "configurationOverrides can't set keys that the operator sets")
     private Map<String, String> configurationOverrides;
 
     @Default("{}")

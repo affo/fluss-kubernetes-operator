@@ -44,16 +44,24 @@ spec:
                 additionalProperties:
                   type: "string"
                 description: "server.yaml entries for all servers, such as zookeeper.address.\
-                  \ Any Fluss server.yaml key is accepted, except bind.listeners,\
-                  \ advertised.listeners, and internal.listener.name, which the operator\
-                  \ derives from spec.listeners. Values are stored in plain text,\
-                  \ so don't put credentials here."
+                  \ Any Fluss server.yaml key is accepted, except the keys the operator\
+                  \ sets: 'bind.listeners', 'advertised.listeners', 'internal.listener.name',\
+                  \ 'coordinator.host', 'coordinator.port', 'tablet-server.host',\
+                  \ 'tablet-server.port', 'data.dir', 'data.dirs', 'tablet-server.id'.\
+                  \ Values are stored in plain text, so don't put credentials here."
                 type: "object"
                 x-kubernetes-validations:
-                - message: "bind.listeners, advertised.listeners, and internal.listener.name\
-                    \ are derived from spec.listeners and can't be set in configurationOverrides"
-                  rule: "!('bind.listeners' in self) && !('advertised.listeners' in\
-                    \ self) && !('internal.listener.name' in self)"
+                - message: "configurationOverrides can't set keys that the operator\
+                    \ sets"
+                  messageExpression: "\"configurationOverrides can't set keys that\
+                    \ the operator sets, such as \" + ['bind.listeners', 'advertised.listeners',\
+                    \ 'internal.listener.name', 'coordinator.host', 'coordinator.port',\
+                    \ 'tablet-server.host', 'tablet-server.port', 'data.dir', 'data.dirs',\
+                    \ 'tablet-server.id'].filter(k, k in self)[0]"
+                  rule: "['bind.listeners', 'advertised.listeners', 'internal.listener.name',\
+                    \ 'coordinator.host', 'coordinator.port', 'tablet-server.host',\
+                    \ 'tablet-server.port', 'data.dir', 'data.dirs', 'tablet-server.id'].all(k,\
+                    \ !(k in self))"
               coordinator:
                 default: {}
                 description: "The CoordinatorServers."
@@ -67,8 +75,11 @@ spec:
                     default:
                       enabled: false
                     description: "The PodDisruptionBudget for the CoordinatorServer\
-                      \ pods. Off by default. If you run more than 1 CoordinatorServer,\
-                      \ consider enabling it with maxUnavailable set to 1."
+                      \ pods. Off by default. Setting only maxUnavailable turns it\
+                      \ on. Setting only enabled: true leaves maxUnavailable at 0,\
+                      \ which blocks every eviction, including node drains, so set\
+                      \ maxUnavailable too, for example to 1 when you run more than\
+                      \ 1 CoordinatorServer."
                     properties:
                       enabled:
                         default: true
@@ -429,7 +440,9 @@ spec:
                       labels:
                         additionalProperties:
                           type: "string"
-                        description: "Extra labels for the pods."
+                        description: "Extra labels for the pods. If a key is one of\
+                          \ the labels the operator uses to select its pods, the operator's\
+                          \ value wins."
                         type: "object"
                       nodeSelector:
                         additionalProperties:
@@ -1044,7 +1057,9 @@ spec:
                       labels:
                         additionalProperties:
                           type: "string"
-                        description: "Extra labels for the pods."
+                        description: "Extra labels for the pods. If a key is one of\
+                          \ the labels the operator uses to select its pods, the operator's\
+                          \ value wins."
                         type: "object"
                       nodeSelector:
                         additionalProperties:
@@ -1188,8 +1203,9 @@ spec:
                     properties:
                       dataDir:
                         default: "/var/fluss/data"
-                        description: "Path of the data directory inside the TabletServer\
-                          \ container."
+                        description: "Absolute path of the data directory inside the\
+                          \ TabletServer container, other than /."
+                        pattern: "^/.+"
                         type: "string"
                       persistence:
                         default: {}
@@ -1214,8 +1230,9 @@ spec:
                               rule: "isQuantity(self) && quantity(self).isGreaterThan(quantity('0'))"
                           storageClassName:
                             description: "StorageClass of the claims. Required when\
-                              \ persistence is enabled. Can't change after creation."
-                            minLength: 1
+                              \ persistence is enabled. Set it to \"\" to bind only\
+                              \ to pre-provisioned PersistentVolumes that have no\
+                              \ StorageClass. Can't change after creation."
                             type: "string"
                         type: "object"
                         x-kubernetes-validations:
@@ -1243,7 +1260,7 @@ spec:
             properties:
               conditions:
                 description: "Current state of the cluster, such as Ready, Progressing,\
-                  \ and Degraded."
+                  \ and Degraded, with one entry per type."
                 items:
                   properties:
                     lastTransitionTime:

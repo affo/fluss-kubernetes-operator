@@ -38,9 +38,11 @@ public class CoordinatorServerSpec extends ComponentSpec {
     // block every node drain. When it's off, the StatefulSet recreates an evicted pod elsewhere.
     @Default("{\"enabled\": false}")
     @JsonPropertyDescription(
-            "The PodDisruptionBudget for the CoordinatorServer pods. Off by default. If you run"
-                    + " more than 1 CoordinatorServer, consider enabling it with maxUnavailable"
-                    + " set to 1.")
+            "The PodDisruptionBudget for the CoordinatorServer pods. Off by default. Setting"
+                    + " only maxUnavailable turns it on. Setting only enabled: true leaves"
+                    + " maxUnavailable at 0, which blocks every eviction, including node drains,"
+                    + " so set maxUnavailable too, for example to 1 when you run more than 1"
+                    + " CoordinatorServer.")
     private PodDisruptionBudgetSpec podDisruptionBudget;
 
     public Integer getReplicas() {

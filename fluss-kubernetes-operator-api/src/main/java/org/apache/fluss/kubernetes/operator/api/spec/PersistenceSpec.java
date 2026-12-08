@@ -19,7 +19,6 @@ package org.apache.fluss.kubernetes.operator.api.spec;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.fabric8.generator.annotation.Default;
-import io.fabric8.generator.annotation.Size;
 import io.fabric8.generator.annotation.ValidationRule;
 
 /**
@@ -65,10 +64,10 @@ public class PersistenceSpec {
                     + " deleted. Can't change after creation.")
     private Boolean enabled;
 
-    @Size(min = 1)
     @JsonPropertyDescription(
-            "StorageClass of the claims. Required when persistence is enabled. Can't change"
-                    + " after creation.")
+            "StorageClass of the claims. Required when persistence is enabled. Set it to \"\" to"
+                    + " bind only to pre-provisioned PersistentVolumes that have no StorageClass."
+                    + " Can't change after creation.")
     private String storageClassName;
 
     @JsonPropertyDescription(

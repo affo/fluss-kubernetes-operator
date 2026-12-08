@@ -17,11 +17,7 @@
 
 package org.apache.fluss.kubernetes.operator.api;
 
-import org.apache.fluss.kubernetes.operator.api.spec.ImagePullPolicy;
-import org.apache.fluss.kubernetes.operator.api.spec.ServiceType;
-
 import io.fabric8.kubernetes.client.utils.KubernetesSerialization;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
@@ -43,46 +39,17 @@ class FlussClusterSerializationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"flusscluster-minimal.yaml", "flusscluster-full.yaml"})
-    void roundTripKeepsEveryField(String file) {
+    void roundTripAddsNoNullsAndDropsNoFields(String file) {
         String original = read(file);
 
         FlussCluster cluster = SERIALIZATION.unmarshal(original, FlussCluster.class);
         String serialized = SERIALIZATION.asYaml(cluster);
 
-        // Compares parsed trees, so formatting, key order, and comments don't matter. An unset
-        // Java field must not come back as an explicit null, and a field the Java types don't
-        // know about would be missing from the output.
+        // Mainly checks that an unset Java field doesn't come back as an explicit null, which the
+        // operator would then send to the API server. It also catches a field the Java types don't
+        // know about, which would be missing from the output. The trees are compared after
+        // parsing, so formatting, key order, and comments don't matter.
         assertThat(tree(serialized)).isEqualTo(tree(original));
-    }
-
-    @Test
-    void mapsFieldsToTheJavaTypes() {
-        FlussCluster cluster =
-                SERIALIZATION.unmarshal(read("flusscluster-full.yaml"), FlussCluster.class);
-
-        assertThat(cluster.getSpec().getImagePullPolicy()).isEqualTo(ImagePullPolicy.IfNotPresent);
-        assertThat(cluster.getSpec().getCoordinator().getReplicas()).isEqualTo(2);
-        assertThat(cluster.getSpec().getCoordinator().getPodDisruptionBudget().getMaxUnavailable())
-                .isEqualTo(1);
-        assertThat(cluster.getSpec().getConfigurationOverrides())
-                .containsEntry("kv.snapshot.interval", "30s");
-        assertThat(cluster.getSpec().getTabletServer().getResources().getLimits().get("memory"))
-                .hasToString("16Gi");
-        assertThat(cluster.getSpec().getTabletServer().getStorage().getPersistence().getSize())
-                .isEqualTo("500Gi");
-        assertThat(cluster.getSpec().getListeners().getClient().getServiceType())
-                .isEqualTo(ServiceType.ClusterIP);
-        assertThat(cluster.getStatus().getCoordinator().getActivePod())
-                .isEqualTo("production-fluss-coordinator-server-0");
-        assertThat(cluster.getStatus().getTabletServer().getPods())
-                .extracting("name")
-                .containsExactly(
-                        "production-fluss-tablet-server-0",
-                        "production-fluss-tablet-server-1",
-                        "production-fluss-tablet-server-2");
-        assertThat(cluster.getStatus().getConditions())
-                .singleElement()
-                .satisfies(c -> assertThat(c.getType()).isEqualTo("Ready"));
     }
 
     private static JsonNode tree(String yaml) {

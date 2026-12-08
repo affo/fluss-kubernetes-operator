@@ -95,14 +95,24 @@ the area it affects. Use these fields:
 - **Discussion:** None
 - **Pull request:** [#9](https://github.com/apache/fluss-kubernetes-operator/pull/9)
 
-### `internal.listener.name` is an operator-managed key
+### More operator-managed keys in `configurationOverrides`
 
 - **FIP-41:** The [admission rules](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775) reject `bind.listeners` and
   `advertised.listeners` in `configurationOverrides`.
-- **Implementation:** `internal.listener.name` is rejected as well.
-- **Reason:** The operator derives it from `spec.listeners.internal.name`, and
-  its value would win over the user's, which would silently ignore the
-  override.
+- **Implementation:** These keys are rejected as well:
+  - `internal.listener.name`, plus the deprecated `coordinator.host`,
+    `coordinator.port`, `tablet-server.host`, and `tablet-server.port`.
+    The operator derives the listener settings from `spec.listeners`.
+  - `data.dir` and `data.dirs`, which `tabletServer.storage.dataDir` and the
+    volume mount set. A TabletServer therefore has a single data directory on
+    a single volume. Fluss's `data.dirs` can spread data over several local
+    disks; supporting that needs a storage field for more than 1 volume,
+    which can be added later without breaking this API.
+  - `tablet-server.id`, which comes from each pod's StatefulSet number.
+- **Reason:** The operator sets each of these keys. A user value either loses
+  to the operator's value without any error, or breaks the cluster. For
+  example, a `data.dir` outside the volume loses data when the pod restarts,
+  and a shared `tablet-server.id` gives every tablet server the same ID.
 - **Discussion:** None
 - **Pull request:** [#9](https://github.com/apache/fluss-kubernetes-operator/pull/9)
 
@@ -135,7 +145,9 @@ the area it affects. Use these fields:
 - **FIP-41:** The [CRD design](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775) shows `storageClassName` and `size` in its
   example, but doesn't say whether they're required.
 - **Implementation:** Both are required when persistence is enabled, which is
-  the default.
+  the default. `storageClassName: ""` is accepted: as in Kubernetes, it binds
+  the claims only to pre-provisioned PersistentVolumes that have no
+  StorageClass.
 - **Reason:** Neither can change after creation, `size` until the Storage
   Resize work lands, so the API asks for an explicit choice. Without a
   `storageClassName`, claims use the cluster's default StorageClass when
