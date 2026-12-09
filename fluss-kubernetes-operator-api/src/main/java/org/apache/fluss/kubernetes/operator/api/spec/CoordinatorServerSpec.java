@@ -30,34 +30,30 @@ public class CoordinatorServerSpec extends ComponentSpec {
     @Default("1")
     @Min(1)
     @JsonPropertyDescription(
-            "Number of CoordinatorServer pods. With more than 1, one is the leader and the others"
-                    + " are standbys that take over if it fails.")
+            """
+            Number of CoordinatorServer pods. With more than 1, one is the leader and the others \
+            are standbys that take over if it fails.\
+            """)
     private Integer replicas;
 
     // Off by default: with a single CoordinatorServer, a budget that allows no evictions would
     // block every node drain. When it's off, the StatefulSet recreates an evicted pod elsewhere.
     @Default("{\"enabled\": false}")
     @JsonPropertyDescription(
-            "The PodDisruptionBudget for the CoordinatorServer pods. Off by default. Setting"
-                    + " only maxUnavailable turns it on. Setting only enabled: true leaves"
-                    + " maxUnavailable at 0, which blocks every eviction, including node drains,"
-                    + " so set maxUnavailable too, for example to 1 when you run more than 1"
-                    + " CoordinatorServer.")
+            """
+            The PodDisruptionBudget for the CoordinatorServer pods. Off by default. Setting \
+            only maxUnavailable turns it on. Setting only enabled: true leaves \
+            maxUnavailable at 0, which blocks every eviction, including node drains, \
+            so set maxUnavailable too, for example to 1 when you run more than 1 \
+            CoordinatorServer.\
+            """)
     private PodDisruptionBudgetSpec podDisruptionBudget;
 
     public Integer getReplicas() {
         return replicas;
     }
 
-    public void setReplicas(Integer replicas) {
-        this.replicas = replicas;
-    }
-
     public PodDisruptionBudgetSpec getPodDisruptionBudget() {
         return podDisruptionBudget;
-    }
-
-    public void setPodDisruptionBudget(PodDisruptionBudgetSpec podDisruptionBudget) {
-        this.podDisruptionBudget = podDisruptionBudget;
     }
 }

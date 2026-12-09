@@ -38,15 +38,7 @@ public class StorageSpec {
         return dataDir;
     }
 
-    public void setDataDir(String dataDir) {
-        this.dataDir = dataDir;
-    }
-
     public PersistenceSpec getPersistence() {
         return persistence;
-    }
-
-    public void setPersistence(PersistenceSpec persistence) {
-        this.persistence = persistence;
     }
 }

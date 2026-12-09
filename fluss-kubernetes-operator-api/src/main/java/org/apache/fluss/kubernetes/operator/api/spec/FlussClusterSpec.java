@@ -34,20 +34,26 @@ public class FlussClusterSpec {
     // the field description below can both embed them. Annotation values must be compile-time
     // constants, so this is a String rather than a List rendered with String.join().
     private static final String OPERATOR_RESERVED_CONFIGURATION_KEYS =
-            "'bind.listeners', 'advertised.listeners', 'internal.listener.name',"
-                    + " 'coordinator.host', 'coordinator.port', 'tablet-server.host',"
-                    + " 'tablet-server.port', 'data.dir', 'data.dirs', 'tablet-server.id'";
+            """
+            'bind.listeners', 'advertised.listeners', 'internal.listener.name', \
+            'coordinator.host', 'coordinator.port', 'tablet-server.host', \
+            'tablet-server.port', 'data.dir', 'data.dirs', 'tablet-server.id'\
+            """;
 
     @Required
     @Size(min = 1)
     @JsonPropertyDescription(
-            "Fluss image for all pods, such as apache/fluss:1.0.0. coordinator.image and"
-                    + " tabletServer.image override it.")
+            """
+            Fluss image for all pods, such as apache/fluss:1.0.0. coordinator.image and \
+            tabletServer.image override it.\
+            """)
     private String image;
 
     @JsonPropertyDescription(
-            "Pull policy for the Fluss images. When unset, Kubernetes picks one from the image"
-                    + " tag.")
+            """
+            Pull policy for the Fluss images. When unset, Kubernetes picks one from the image \
+            tag.\
+            """)
     private ImagePullPolicy imagePullPolicy;
 
     @JsonPropertyDescription("Secrets for pulling the Fluss images from a private registry.")
@@ -78,8 +84,10 @@ public class FlussClusterSpec {
 
     @Default("{}")
     @JsonPropertyDescription(
-            "Fluss listeners. They set the listener entries in server.yaml and the Services the"
-                    + " operator creates.")
+            """
+            Fluss listeners. They set the listener entries in server.yaml and the Services the \
+            operator creates.\
+            """)
     private ListenersSpec listeners;
 
     @Default("{}")
@@ -90,63 +98,31 @@ public class FlussClusterSpec {
         return image;
     }
 
-    public void setImage(String image) {
-        this.image = image;
-    }
-
     public ImagePullPolicy getImagePullPolicy() {
         return imagePullPolicy;
-    }
-
-    public void setImagePullPolicy(ImagePullPolicy imagePullPolicy) {
-        this.imagePullPolicy = imagePullPolicy;
     }
 
     public List<LocalObjectReference> getImagePullSecrets() {
         return imagePullSecrets;
     }
 
-    public void setImagePullSecrets(List<LocalObjectReference> imagePullSecrets) {
-        this.imagePullSecrets = imagePullSecrets;
-    }
-
     public Map<String, String> getConfigurationOverrides() {
         return configurationOverrides;
-    }
-
-    public void setConfigurationOverrides(Map<String, String> configurationOverrides) {
-        this.configurationOverrides = configurationOverrides;
     }
 
     public CoordinatorServerSpec getCoordinator() {
         return coordinator;
     }
 
-    public void setCoordinator(CoordinatorServerSpec coordinator) {
-        this.coordinator = coordinator;
-    }
-
     public TabletServerSpec getTabletServer() {
         return tabletServer;
-    }
-
-    public void setTabletServer(TabletServerSpec tabletServer) {
-        this.tabletServer = tabletServer;
     }
 
     public ListenersSpec getListeners() {
         return listeners;
     }
 
-    public void setListeners(ListenersSpec listeners) {
-        this.listeners = listeners;
-    }
-
     public RollingUpgradeSpec getRollingUpgrade() {
         return rollingUpgrade;
-    }
-
-    public void setRollingUpgrade(RollingUpgradeSpec rollingUpgrade) {
-        this.rollingUpgrade = rollingUpgrade;
     }
 }

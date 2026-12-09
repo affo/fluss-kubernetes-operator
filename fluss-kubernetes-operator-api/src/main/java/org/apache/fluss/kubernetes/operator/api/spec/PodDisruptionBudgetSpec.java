@@ -31,25 +31,19 @@ public class PodDisruptionBudgetSpec {
     @Default("0")
     @Min(0)
     @JsonPropertyDescription(
-            "Maximum number of this component's pods that evictions, such as node drains, can"
-                    + " take down at the same time. The default, 0, blocks all evictions. Restarts"
-                    + " by the operator don't go through evictions, so this setting doesn't affect"
-                    + " them.")
+            """
+            Maximum number of this component's pods that evictions, such as node drains, can \
+            take down at the same time. The default, 0, blocks all evictions. Restarts \
+            by the operator don't go through evictions, so this setting doesn't affect \
+            them.\
+            """)
     private Integer maxUnavailable;
 
     public Boolean getEnabled() {
         return enabled;
     }
 
-    public void setEnabled(Boolean enabled) {
-        this.enabled = enabled;
-    }
-
     public Integer getMaxUnavailable() {
         return maxUnavailable;
-    }
-
-    public void setMaxUnavailable(Integer maxUnavailable) {
-        this.maxUnavailable = maxUnavailable;
     }
 }

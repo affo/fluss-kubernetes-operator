@@ -23,8 +23,10 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 public class CoordinatorServerStatus extends ComponentStatus {
 
     @JsonPropertyDescription(
-            "Name of the pod that runs the leader CoordinatorServer. The other pods are"
-                    + " standbys.")
+            """
+            Name of the pod that runs the leader CoordinatorServer. The other pods are \
+            standbys.\
+            """)
     private String activePod;
 
     public String getActivePod() {

@@ -29,8 +29,10 @@ public class InternalListenerSpec {
     @Default("FLUSS")
     @Pattern("^[A-Za-z][A-Za-z0-9_]*$")
     @JsonPropertyDescription(
-            "Listener name: a letter followed by letters, digits, or underscores. Must differ"
-                    + " from listeners.client.name.")
+            """
+            Listener name: a letter followed by letters, digits, or underscores. Must differ \
+            from listeners.client.name.\
+            """)
     private String name;
 
     @Default("9123")
@@ -43,15 +45,7 @@ public class InternalListenerSpec {
         return name;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
     public Integer getPort() {
         return port;
-    }
-
-    public void setPort(Integer port) {
-        this.port = port;
     }
 }
