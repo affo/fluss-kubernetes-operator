@@ -50,55 +50,33 @@ public class PodTemplate {
     private Map<String, String> annotations;
 
     @JsonPropertyDescription(
-            "Extra labels for the pods. If a key is one of the labels the operator uses to"
-                    + " select its pods, the operator's value wins.")
+            """
+            Extra labels for the pods. If a key is one of the labels the operator uses to \
+            select its pods, the operator's value wins.\
+            """)
     private Map<String, String> labels;
 
     public Map<String, String> getNodeSelector() {
         return nodeSelector;
     }
 
-    public void setNodeSelector(Map<String, String> nodeSelector) {
-        this.nodeSelector = nodeSelector;
-    }
-
     public List<Toleration> getTolerations() {
         return tolerations;
-    }
-
-    public void setTolerations(List<Toleration> tolerations) {
-        this.tolerations = tolerations;
     }
 
     public Affinity getAffinity() {
         return affinity;
     }
 
-    public void setAffinity(Affinity affinity) {
-        this.affinity = affinity;
-    }
-
     public PodSecurityContext getSecurityContext() {
         return securityContext;
-    }
-
-    public void setSecurityContext(PodSecurityContext securityContext) {
-        this.securityContext = securityContext;
     }
 
     public Map<String, String> getAnnotations() {
         return annotations;
     }
 
-    public void setAnnotations(Map<String, String> annotations) {
-        this.annotations = annotations;
-    }
-
     public Map<String, String> getLabels() {
         return labels;
-    }
-
-    public void setLabels(Map<String, String> labels) {
-        this.labels = labels;
     }
 }

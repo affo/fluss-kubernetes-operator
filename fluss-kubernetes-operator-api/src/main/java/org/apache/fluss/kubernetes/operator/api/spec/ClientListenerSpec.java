@@ -31,8 +31,10 @@ public class ClientListenerSpec {
     @Default("CLIENT")
     @Pattern("^[A-Za-z][A-Za-z0-9_]*$")
     @JsonPropertyDescription(
-            "Listener name: a letter followed by letters, digits, or underscores. Must differ"
-                    + " from listeners.internal.name.")
+            """
+            Listener name: a letter followed by letters, digits, or underscores. Must differ \
+            from listeners.internal.name.\
+            """)
     private String name;
 
     @Default("9124")
@@ -43,8 +45,10 @@ public class ClientListenerSpec {
 
     @Default("ClusterIP")
     @JsonPropertyDescription(
-            "Type of the client Service. Only ClusterIP is supported: the servers advertise"
-                    + " in-cluster addresses, which clients outside the cluster can't reach.")
+            """
+            Type of the client Service. Only ClusterIP is supported: the servers advertise \
+            in-cluster addresses, which clients outside the cluster can't reach.\
+            """)
     private ServiceType serviceType;
 
     @JsonPropertyDescription("Annotations for the client Service.")
@@ -54,31 +58,15 @@ public class ClientListenerSpec {
         return name;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
     public Integer getPort() {
         return port;
-    }
-
-    public void setPort(Integer port) {
-        this.port = port;
     }
 
     public ServiceType getServiceType() {
         return serviceType;
     }
 
-    public void setServiceType(ServiceType serviceType) {
-        this.serviceType = serviceType;
-    }
-
     public Map<String, String> getAnnotations() {
         return annotations;
-    }
-
-    public void setAnnotations(Map<String, String> annotations) {
-        this.annotations = annotations;
     }
 }

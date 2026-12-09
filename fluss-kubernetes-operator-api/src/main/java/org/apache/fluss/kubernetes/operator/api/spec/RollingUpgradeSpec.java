@@ -32,20 +32,20 @@ public class RollingUpgradeSpec {
 
     @Default("5m")
     @JsonPropertyDescription(
-            "How long a server gets to shut down cleanly, including handing over leadership,"
-                    + " before it's killed. A Go duration of at least 1s, such as 5m or 90s.")
+            """
+            How long a server gets to shut down cleanly, including handing over leadership, \
+            before it's killed. A Go duration of at least 1s, such as 5m or 90s.\
+            """)
     @ValidationRule(
             value = "duration(self) >= duration('1s')",
             message =
-                    "rollingUpgrade.controlledShutdownTimeout must be a duration of at least 1s,"
-                            + " such as 5m")
+                    """
+                    rollingUpgrade.controlledShutdownTimeout must be a duration of at least 1s, \
+                    such as 5m\
+                    """)
     private String controlledShutdownTimeout;
 
     public String getControlledShutdownTimeout() {
         return controlledShutdownTimeout;
-    }
-
-    public void setControlledShutdownTimeout(String controlledShutdownTimeout) {
-        this.controlledShutdownTimeout = controlledShutdownTimeout;
     }
 }

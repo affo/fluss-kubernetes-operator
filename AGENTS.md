@@ -37,14 +37,15 @@ The code targets Java 17 (`javaVersion` in the root `pom.xml`), because JOSDK 5.
 Prefer Java 17 features wherever they make the code shorter or clearer:
 
 - Records for value types and for test cases, such as the inputs of a parameterized test.
-- Text blocks for inline YAML or JSON.
-- `var` where the type is obvious from the right-hand side.
+- Text blocks for inline YAML or JSON, and for long annotation values such as CEL rules and field descriptions. End a description's lines with `\`, including the last one before the closing `"""` on its own line, to keep it on one line in the CRD without a trailing newline.
 - Switch expressions, and pattern matching for `instanceof`.
 - `List.of()`, `Map.of()`, and `Set.of()` for small immutable collections.
 
+Write the type of a local variable. Use `var` only when the right-hand side names it, as in `new` or a cast.
+
 Some code can't use these features. Each exception says why, so that it can be revisited when the reason goes away:
 
-- **API types** (`fluss-kubernetes-operator-api`, the spec and status classes): plain mutable classes with getters and setters, not records. The fabric8 CRD generator and Jackson read and fill them as beans, and records can't extend a base class such as `ComponentSpec`.
+- **API types** (the spec and status classes in `fluss-kubernetes-operator-api`): classes, not records. On a record component, Java copies `@ValidationRule` to both the field and the accessor, and the generator writes the rule twice. Classes keep each rule on the field it checks. Spec classes have getters and no setters: the API server fills in the defaults, Jackson fills the fields, and the operator only reads the spec to build the resources that depend on it. Status classes also have setters, because the operator builds a new status on each reconcile and writes it to the status subresource.
 
 ### Dependencies
 

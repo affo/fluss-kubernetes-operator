@@ -34,18 +34,24 @@ public abstract class ComponentSpec {
     // an unbounded map can exceed the CEL cost budget, and then the CRD fails to install.
     // Quantities are int-or-string, so string() turns integers such as "cpu: 2" into strings.
     @JsonPropertyDescription(
-            "Resource requests and limits of the Fluss server container. Requests can't exceed"
-                    + " limits for cpu, memory, or ephemeral-storage.")
+            """
+            Resource requests and limits of the Fluss server container. Requests can't exceed \
+            limits for cpu, memory, or ephemeral-storage.\
+            """)
     @ValidationRule(
             value =
-                    "!has(self.requests) || !has(self.limits)"
-                            + " || ['cpu', 'memory', 'ephemeral-storage'].all(r,"
-                            + " !(r in self.requests) || !(r in self.limits)"
-                            + " || quantity(string(self.requests[r]))"
-                            + ".compareTo(quantity(string(self.limits[r]))) <= 0)",
+                    """
+                    !has(self.requests) || !has(self.limits) \
+                    || ['cpu', 'memory', 'ephemeral-storage'].all(r, \
+                    !(r in self.requests) || !(r in self.limits) \
+                    || quantity(string(self.requests[r]))\
+                    .compareTo(quantity(string(self.limits[r]))) <= 0)\
+                    """,
             message =
-                    "resources.requests can't exceed resources.limits for cpu, memory, or"
-                            + " ephemeral-storage")
+                    """
+                    resources.requests can't exceed resources.limits for cpu, memory, or \
+                    ephemeral-storage\
+                    """)
     private ResourceRequirements resources;
 
     @JsonPropertyDescription("Scheduling and metadata settings for this component's pods.")
@@ -55,23 +61,11 @@ public abstract class ComponentSpec {
         return image;
     }
 
-    public void setImage(String image) {
-        this.image = image;
-    }
-
     public ResourceRequirements getResources() {
         return resources;
     }
 
-    public void setResources(ResourceRequirements resources) {
-        this.resources = resources;
-    }
-
     public PodTemplate getPodTemplate() {
         return podTemplate;
-    }
-
-    public void setPodTemplate(PodTemplate podTemplate) {
-        this.podTemplate = podTemplate;
     }
 }

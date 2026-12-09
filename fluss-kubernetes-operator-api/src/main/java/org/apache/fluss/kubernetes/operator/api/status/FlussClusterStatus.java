@@ -45,8 +45,10 @@ public class FlussClusterStatus {
     private TabletServerStatus tabletServer;
 
     @JsonPropertyDescription(
-            "Current state of the cluster, such as Ready, Progressing, and Degraded, with one"
-                    + " entry per type.")
+            """
+            Current state of the cluster, such as Ready, Progressing, and Degraded, with one \
+            entry per type.\
+            """)
     private List<Condition> conditions;
 
     public Long getObservedGeneration() {

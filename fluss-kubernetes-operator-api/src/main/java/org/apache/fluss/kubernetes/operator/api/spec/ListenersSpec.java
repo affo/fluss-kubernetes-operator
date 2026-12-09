@@ -27,13 +27,17 @@ import io.fabric8.generator.annotation.ValidationRule;
  */
 @ValidationRule(
         value =
-                "!has(self.internal) || !has(self.client)"
-                        + " || self.internal.name != self.client.name",
+                """
+                !has(self.internal) || !has(self.client) \
+                || self.internal.name != self.client.name\
+                """,
         message = "listeners.internal.name and listeners.client.name must differ")
 @ValidationRule(
         value =
-                "!has(self.internal) || !has(self.client)"
-                        + " || self.internal.port != self.client.port",
+                """
+                !has(self.internal) || !has(self.client) \
+                || self.internal.port != self.client.port\
+                """,
         message = "listeners.internal.port and listeners.client.port must differ")
 public class ListenersSpec {
 
@@ -49,15 +53,7 @@ public class ListenersSpec {
         return internal;
     }
 
-    public void setInternal(InternalListenerSpec internal) {
-        this.internal = internal;
-    }
-
     public ClientListenerSpec getClient() {
         return client;
-    }
-
-    public void setClient(ClientListenerSpec client) {
-        this.client = client;
     }
 }

@@ -35,31 +35,21 @@ public class TabletServerSpec extends ComponentSpec {
 
     @Default("{}")
     @JsonPropertyDescription(
-            "The PodDisruptionBudget for the TabletServer pods. On by default, and allows no"
-                    + " evictions.")
+            """
+            The PodDisruptionBudget for the TabletServer pods. On by default, and allows no \
+            evictions.\
+            """)
     private PodDisruptionBudgetSpec podDisruptionBudget;
 
     public Integer getReplicas() {
         return replicas;
     }
 
-    public void setReplicas(Integer replicas) {
-        this.replicas = replicas;
-    }
-
     public StorageSpec getStorage() {
         return storage;
     }
 
-    public void setStorage(StorageSpec storage) {
-        this.storage = storage;
-    }
-
     public PodDisruptionBudgetSpec getPodDisruptionBudget() {
         return podDisruptionBudget;
-    }
-
-    public void setPodDisruptionBudget(PodDisruptionBudgetSpec podDisruptionBudget) {
-        this.podDisruptionBudget = podDisruptionBudget;
     }
 }
