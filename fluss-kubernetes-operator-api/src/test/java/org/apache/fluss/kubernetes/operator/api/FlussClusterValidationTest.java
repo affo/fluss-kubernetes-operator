@@ -67,6 +67,12 @@ class FlussClusterValidationTest {
 
     private static final String MINIMAL_EXAMPLE = "flusscluster-minimal.yaml";
 
+    private static final String ZOOKEEPER_REQUIRED =
+            "configurationOverrides must set zookeeper.address";
+
+    private static final String REMOTE_DATA_REQUIRED =
+            "configurationOverrides must set remote.data.dir or remote.data.dirs";
+
     private static final String REQUESTS_OVER_LIMITS =
             "resources.requests can't exceed resources.limits";
 
@@ -109,8 +115,9 @@ class FlussClusterValidationTest {
 
     @Test
     void fillsInDefaults() {
-        // The minimal example sets only the image and the claim settings, so the API server fills
-        // in everything else, including parent objects such as coordinator: {}.
+        // The minimal example sets only the image, the required configuration, and the claim
+        // settings, so the API server fills in everything else, including parent objects such as
+        // coordinator: {}.
         FlussClusterSpec spec = create("defaults").getSpec();
 
         assertThat(spec.getCoordinator().getReplicas()).isEqualTo(1);
@@ -223,6 +230,26 @@ class FlussClusterValidationTest {
         Stream<InvalidSpec> others =
                 Stream.of(
                         new InvalidSpec(
+                                "no zookeeper.address",
+                                "configurationOverrides: {zookeeper.address: null}",
+                                ZOOKEEPER_REQUIRED),
+                        new InvalidSpec(
+                                "blank zookeeper.address",
+                                "configurationOverrides: {zookeeper.address: \" \"}",
+                                ZOOKEEPER_REQUIRED),
+                        new InvalidSpec(
+                                "no remote data directory",
+                                "configurationOverrides: {remote.data.dir: null}",
+                                REMOTE_DATA_REQUIRED),
+                        new InvalidSpec(
+                                "blank remote.data.dir",
+                                "configurationOverrides: {remote.data.dir: \"\"}",
+                                REMOTE_DATA_REQUIRED),
+                        new InvalidSpec(
+                                "blank remote.data.dirs",
+                                "configurationOverrides: {remote.data.dir: null, remote.data.dirs: \" \"}",
+                                REMOTE_DATA_REQUIRED),
+                        new InvalidSpec(
                                 "same listener names",
                                 """
                                 listeners:
@@ -309,6 +336,18 @@ class FlussClusterValidationTest {
                                 "rollingUpgrade: {controlledShutdownTimeout: 500ms}",
                                 TIMEOUT_TOO_SHORT));
         return Stream.concat(operatorKeys, others);
+    }
+
+    @Test
+    void acceptsRemoteDataDirsInsteadOfRemoteDataDir() {
+        // The minimal example sets remote.data.dir, so every other test covers that branch.
+        create(
+                "remote-data-dirs",
+                """
+                configurationOverrides:
+                  remote.data.dir: null
+                  remote.data.dirs: s3://fluss/a,s3://fluss/b
+                """);
     }
 
     @Test

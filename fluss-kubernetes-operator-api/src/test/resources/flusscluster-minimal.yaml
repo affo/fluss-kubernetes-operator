@@ -23,6 +23,9 @@ metadata:
   name: minimal
 spec:
   image: apache/fluss:1.0.0
+  configurationOverrides:
+    zookeeper.address: zk:2181
+    remote.data.dir: s3://fluss/remote-data
   tabletServer:
     storage:
       persistence:
