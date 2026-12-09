@@ -116,6 +116,20 @@ the area it affects. Use these fields:
 - **Discussion:** None
 - **Pull request:** [#9](https://github.com/apache/fluss-kubernetes-operator/pull/9)
 
+### `zookeeper.address` and remote storage are required
+
+- **FIP-41:** `configurationOverrides` is opaque server configuration. The
+  [admission rules](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775) only reject keys that collide with the
+  operator's.
+- **Implementation:** `spec.configurationOverrides` must set a non-blank
+  `zookeeper.address`, and a non-blank `remote.data.dir` or `remote.data.dirs`.
+- **Reason:** Fluss servers don't start without them. Rejecting the spec gives
+  an error at `kubectl apply`, instead of servers that fail to start. Adding
+  the requirement later would reject updates to existing resources that lack
+  the keys, while removing it later breaks nothing.
+- **Discussion:** None
+- **Pull request:** [#9](https://github.com/apache/fluss-kubernetes-operator/pull/9)
+
 ### The TabletServer PodDisruptionBudget is under `tabletServer`
 
 - **FIP-41:** The [CRD design](https://cwiki.apache.org/confluence/pages/viewpage.action?pageId=421957775) has the TabletServers' budget at

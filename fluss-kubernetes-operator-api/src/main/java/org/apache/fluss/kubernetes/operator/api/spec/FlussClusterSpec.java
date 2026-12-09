@@ -59,11 +59,25 @@ public class FlussClusterSpec {
     @JsonPropertyDescription("Secrets for pulling the Fluss images from a private registry.")
     private List<LocalObjectReference> imagePullSecrets;
 
+    @Required
     @JsonPropertyDescription(
-            "server.yaml entries for all servers, such as zookeeper.address. Any Fluss"
+            "server.yaml entries for all servers. Must set zookeeper.address, and remote.data.dir"
+                    + " or remote.data.dirs, which Fluss servers need to start. Any Fluss"
                     + " server.yaml key is accepted, except the keys the operator sets: "
                     + OPERATOR_RESERVED_CONFIGURATION_KEYS
                     + ". Values are stored in plain text, so don't put credentials here.")
+    // Fluss servers don't start without these settings, so the API server rejects a spec that
+    // lacks them instead of the operator creating servers that fail. A blank value fails as well.
+    @ValidationRule(
+            value = "'zookeeper.address' in self && self['zookeeper.address'].trim() != ''",
+            message = "configurationOverrides must set zookeeper.address")
+    @ValidationRule(
+            value =
+                    """
+                    ('remote.data.dir' in self && self['remote.data.dir'].trim() != '') \
+                    || ('remote.data.dirs' in self && self['remote.data.dirs'].trim() != '')\
+                    """,
+            message = "configurationOverrides must set remote.data.dir or remote.data.dirs")
     @ValidationRule(
             value = "[" + OPERATOR_RESERVED_CONFIGURATION_KEYS + "].all(k, !(k in self))",
             messageExpression =

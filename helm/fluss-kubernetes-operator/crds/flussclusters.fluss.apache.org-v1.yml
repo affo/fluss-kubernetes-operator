@@ -43,14 +43,22 @@ spec:
               configurationOverrides:
                 additionalProperties:
                   type: "string"
-                description: "server.yaml entries for all servers, such as zookeeper.address.\
-                  \ Any Fluss server.yaml key is accepted, except the keys the operator\
-                  \ sets: 'bind.listeners', 'advertised.listeners', 'internal.listener.name',\
+                description: "server.yaml entries for all servers. Must set zookeeper.address,\
+                  \ and remote.data.dir or remote.data.dirs, which Fluss servers need\
+                  \ to start. Any Fluss server.yaml key is accepted, except the keys\
+                  \ the operator sets: 'bind.listeners', 'advertised.listeners', 'internal.listener.name',\
                   \ 'coordinator.host', 'coordinator.port', 'tablet-server.host',\
                   \ 'tablet-server.port', 'data.dir', 'data.dirs', 'tablet-server.id'.\
                   \ Values are stored in plain text, so don't put credentials here."
                 type: "object"
                 x-kubernetes-validations:
+                - message: "configurationOverrides must set zookeeper.address"
+                  rule: "'zookeeper.address' in self && self['zookeeper.address'].trim()\
+                    \ != ''"
+                - message: "configurationOverrides must set remote.data.dir or remote.data.dirs"
+                  rule: "('remote.data.dir' in self && self['remote.data.dir'].trim()\
+                    \ != '') || ('remote.data.dirs' in self && self['remote.data.dirs'].trim()\
+                    \ != '')"
                 - message: "configurationOverrides can't set keys that the operator\
                     \ sets"
                   messageExpression: "\"configurationOverrides can't set keys that\
@@ -1254,6 +1262,7 @@ spec:
                     type: "object"
                 type: "object"
             required:
+            - "configurationOverrides"
             - "image"
             type: "object"
           status:

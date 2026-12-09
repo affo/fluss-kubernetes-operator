@@ -28,6 +28,7 @@ spec:
   configurationOverrides:
     zookeeper.address: zk1:2181,zk2:2181,zk3:2181
     zookeeper.path.root: /fluss/production
+    remote.data.dir: s3://fluss-production/remote-data
     kv.snapshot.interval: 30s
     env.java.opts.tablet-server: -XX:MaxDirectMemorySize=2g
   coordinator:
